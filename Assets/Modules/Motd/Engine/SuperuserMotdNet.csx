@@ -8,6 +8,7 @@
 public sealed class SuperuserMotdNet : Component
 {
 	public const string DocumentFile = "motd.document";
+	public const string ServerFile = "motd.server";
 	const float SaveSeconds = 2f;
 	const float ReadyAfter = 1f;
 	const int MostSavers = 64;
@@ -23,6 +24,9 @@ public sealed class SuperuserMotdNet : Component
 
 	/// <summary>join, changed or command (<see cref="SuperuserMotdModule.ShowSetting"/>).</summary>
 	[Sync( SyncFlags.FromHost )] public string Mode { get; set; } = "";
+
+	/// <summary>This server's own id (made once and kept in the module's files): each player's machine remembers the message it saw per server.</summary>
+	[Sync( SyncFlags.FromHost )] public string Server { get; set; } = "";
 
 	/// <summary>Seconds after joining before it shows by itself.</summary>
 	[Sync( SyncFlags.FromHost )] public float Delay { get; set; } = 2f;
@@ -67,7 +71,33 @@ public sealed class SuperuserMotdNet : Component
 		}
 
 		Document = document.Write();
+		Server = ServerId();
 		ReadSettings();
+	}
+
+	// The server's id: read from its file, or made and kept the first time
+	static string ServerId()
+	{
+		try
+		{
+			var text = Superuser.ModuleRead( ServerFile );
+			if ( text is not null )
+			{
+				var id = SuperuserJson.Text( SuperuserJson.Parse( text ), "id", 64, "motd server" );
+				if ( id != "" ) return id;
+			}
+		}
+		catch ( Exception e )
+		{
+			Log.Warning( "MOTD: couldn't read this server's id, making a new one: " + e.Message );
+		}
+
+		var made = Guid.NewGuid().ToString( "N" );
+		var json = new JsonObject();
+		json["id"] = JsonValue.Create( made );
+		var problem = Superuser.ModuleWrite( ServerFile, json.ToJsonString() );
+		if ( problem is not null ) Log.Warning( "MOTD: couldn't keep this server's id: " + problem );
+		return made;
 	}
 
 	/// <summary>The settings again (at load and when one changed).</summary>
@@ -81,12 +111,13 @@ public sealed class SuperuserMotdNet : Component
 	void ShowByItself()
 	{
 		var document = Document ?? "";
-		if ( document == "" || Mode == "" || _shownThisSession ) return;
+		if ( document == "" || Mode == "" || (Server ?? "") == "" || _shownThisSession ) return;
 		if ( _documentSince < 0f ) _documentSince = RealTime.Now;
 		if ( RealTime.Now - _documentSince < Math.Max( ReadyAfter, Delay ) ) return;
 		_shownThisSession = true;
 		if ( Mode == "command" ) return;
-		var seenKey = "motd/seen";
+		// Per server: having seen one server's message says nothing about another's, even when both say the same
+		var seenKey = "motd/seen/" + Server;
 		var hash = document.Md5();
 		if ( Mode == "changed" && SuperuserUiMemory.Get( seenKey, "" ) == hash ) return;
 		SuperuserUiMemory.Set( seenKey, hash );
