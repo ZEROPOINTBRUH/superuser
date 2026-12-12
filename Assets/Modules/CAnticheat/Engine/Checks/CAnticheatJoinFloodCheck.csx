@@ -55,13 +55,17 @@ public sealed class CAnticheatJoinFloodCheck : CAnticheatCheck
 	public override void OnLeave( Connection player )
 	{
 		if ( player is null ) return;
-		var account = player.SteamId.ToString();
-		if ( _accounts.ContainsKey( player.Id ) )
-		{
-			if ( account == "0" ) account = _accounts[player.Id];
-			_accounts.Remove( player.Id );
-		}
-
+		var account = Leaving( player );
+		_accounts.Remove( player.Id );
 		if ( account != "0" ) _book.Leave( account, RealTime.Now );
+	}
+
+	// The account that left: its Steam ID, or the one seen at join when the engine has already cleared it ("0"). One
+	// typed return: reassigning a local from the dictionary on one branch fails Breen's control-flow typing
+	string Leaving( Connection player )
+	{
+		var steamId = player.SteamId.ToString();
+		if ( steamId != "0" || !_accounts.ContainsKey( player.Id ) ) return steamId;
+		return _accounts[player.Id];
 	}
 }
