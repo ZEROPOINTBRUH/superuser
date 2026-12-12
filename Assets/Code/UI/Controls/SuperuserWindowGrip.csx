@@ -40,7 +40,8 @@ public sealed class SuperuserWindowGrip : Sandbox.UI.Panel
 		if ( e.MouseButton != MouseButtons.Left ) return;
 		_dragging = true;
 		_grabbedAt = Mouse.Position;
-		_cover = SuperuserDragCursor.Begin( this );
+		System.Func<bool> dragging = () => _dragging;
+		_cover = SuperuserDragCursor.Begin( this, dragging );
 		_window.GripStarted();
 	}
 
