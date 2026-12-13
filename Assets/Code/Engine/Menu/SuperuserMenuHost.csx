@@ -434,9 +434,17 @@ public sealed class SuperuserMenuHost
 		var key = caller.Id.ToString();
 		if ( !_limiter.Allow( key, RealTime.Now, 1 ) ) return;
 		var id = SuperuserHostState.PlayerId( caller );
-		if ( id is null || !state.IsStaff( id ) ) return;
+		if ( id is null ) return;
 		var request = SuperuserMenuRequest.Parse( json );
 		if ( request is null ) return;
+		if ( !state.IsStaff( id ) )
+		{
+			// A player's menu data was made again (empty): their command list goes again with the next push. Nothing else
+			// is answered to someone who isn't staff
+			if ( request.Op == "hello" && _playerCommands.Remove( key ) ) _changed = true;
+			return;
+		}
+
 		if ( request.Op == "hello" ) Hello( state, host, caller, id );
 		else if ( _subscribers.ContainsKey( key ) ) Page( state, host, caller, id, request );
 	}
