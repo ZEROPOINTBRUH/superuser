@@ -45,6 +45,8 @@ public sealed class SuperuserMenuHost
 
 	// Who is staff, worked out once per push round (every subscriber's online part asks for every player)
 	Dictionary<string, bool> _roundStaff = new Dictionary<string, bool>();
+	// The command list last sent to each player who isn't staff (by connection), so it goes again only when it changed
+	Dictionary<string, string> _playerCommands = new Dictionary<string, string>();
 
 	/// <summary>When the host started (UTC Unix seconds).</summary>
 	public long Started { get; private set; } = SuperuserHostState.Now();
@@ -302,6 +304,44 @@ public sealed class SuperuserMenuHost
 				_pushError = e.Message;
 			}
 		}
+
+		try
+		{
+			PushPlayers( state, host );
+		}
+		catch ( Exception e )
+		{
+			if ( e.Message != _pushError ) Log.Warning( "Superuser: players' commands couldn't be sent: " + e.Message );
+			_pushError = e.Message;
+		}
+	}
+
+	// Players who aren't staff get no menu, but their command bar still suggests the commands they may run: only that
+	// part, {"op":"state","commands":[…]}, whenever it changed for them (a rank change, a module's commands)
+	void PushPlayers( SuperuserHostState state, SuperuserHost host )
+	{
+		var online = new HashSet<string>();
+		foreach ( var connection in state.Players() )
+		{
+			var key = connection.Id.ToString();
+			online.Add( key );
+			var id = SuperuserHostState.PlayerId( connection );
+			// Staff get theirs with the menu; forgetting what they last got here sends it again if they stop being staff
+			if ( _subscribers.ContainsKey( key ) || id is null || IsStaffThisRound( state, id ) )
+			{
+				_playerCommands.Remove( key );
+				continue;
+			}
+
+			var commands = SuperuserMenuCommandsJson.Catalog( state, id ).ToJsonString();
+			if ( _playerCommands.ContainsKey( key ) && _playerCommands[key] == commands ) continue;
+			if ( !_playerCommands.ContainsKey( key ) && _playerCommands.Count >= MaximumSubscribers * 2 ) continue;
+			_playerCommands[key] = commands;
+			Send( host, connection, "{\"op\":\"state\",\"commands\":" + commands + "}" );
+		}
+
+		foreach ( var key in _playerCommands.Keys.ToList() )
+			if ( !online.Contains( key ) ) _playerCommands.Remove( key );
 	}
 
 	// Staff online whose menu hasn't said hello yet (made staff by a key, not a rank change) are fed all the same
