@@ -44,6 +44,8 @@ public sealed class SuperuserCommandBarPanel : Sandbox.UI.Panel
 		var box = _box;
 		_field = box.AddChild( new SuperuserSuggestField( SuperuserLocale.Text( "Type a command" ) ) );
 		_field.AddClass( "command-bar-field" );
+		// Suggestions open under the whole bar, never over the usage and help lines under the field
+		_field.ListAnchor = _box;
 		_field.Limit( MostLength );
 		_field.EnterPicks = false;
 		_field.Empty = SuperuserLocale.Text( "No command starts like that." );

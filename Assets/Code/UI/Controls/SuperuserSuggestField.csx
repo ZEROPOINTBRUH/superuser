@@ -45,6 +45,9 @@ public sealed class SuperuserSuggestField : Sandbox.UI.Panel
 	/// </summary>
 	public bool EnterPicks { get; set; } = true;
 
+	/// <summary>What the list opens under (null: the field itself). A command bar puts it under the whole bar, so the usage line under its field stays in view.</summary>
+	public Sandbox.UI.Panel ListAnchor { get; set; }
+
 	/// <summary>Where the caret is in <see cref="Text"/> (characters from the start).</summary>
 	public int Caret => _field.CaretPosition;
 
@@ -151,7 +154,8 @@ public sealed class SuperuserSuggestField : Sandbox.UI.Panel
 	{
 		if ( !IsOpen )
 		{
-			_popover = SuperuserPopover.Below( this );
+			var anchor = ListAnchor;
+			_popover = SuperuserPopover.Below( anchor is not null && anchor.IsValid() ? anchor : this );
 			_popover.AddClass( "suggest-popover" );
 			_popover.StyleSheet.Load( StyleSheetPath );
 			_list = _popover.AddChild<Sandbox.UI.Panel>( "suggest-list" );
