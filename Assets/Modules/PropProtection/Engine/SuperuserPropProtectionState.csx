@@ -141,7 +141,12 @@ public sealed class SuperuserPropProtectionState
 		var root = attacker.Root;
 		if ( root is null ) return null;
 		var player = root.Components.Get<Player>();
-		if ( player is null ) player = DamageBlame.Find( new DamageInfo( 0f, attacker, null ) );
+		if ( player is null )
+		{
+			// No fall or crush tag, so Sandbox never reads the victim: the attacker stands in for it
+			var blame = new DamageInfo( 0f, attacker, null );
+			player = DamageBlame.Find( blame, attacker );
+		}
 		return player.IsValid() ? player : null;
 	}
 
