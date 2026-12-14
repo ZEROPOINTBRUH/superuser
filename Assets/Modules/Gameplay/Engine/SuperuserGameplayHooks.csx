@@ -136,7 +136,8 @@ public sealed class SuperuserGameplayHooks : Component, Component.IDamageable.IE
 		if ( attacker is null || !attacker.IsValid() ) return null;
 		var blame = new DamageInfo();
 		blame.Attacker = attacker;
-		var player = DamageBlame.Find( blame );
+		// No fall or crush tag, so Sandbox never reads the victim: the attacker stands in for it
+		var player = DamageBlame.Find( blame, attacker );
 		return player is not null && player.IsValid() ? player : null;
 	}
 
