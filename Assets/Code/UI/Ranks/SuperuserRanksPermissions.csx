@@ -93,8 +93,8 @@ public sealed class SuperuserRanksPermissions : Sandbox.UI.Panel
 	{
 		if ( effect == "allow" ) return SuperuserLocale.Text( "Allowed" );
 		if ( effect == "deny" ) return SuperuserLocale.Text( "Denied" );
-		if ( effect.StartsWith( "allow:" ) ) return SuperuserLocale.Format( "From {0}", _context.Title( effect.Substring( 6 ) ) );
-		if ( effect.StartsWith( "deny:" ) ) return SuperuserLocale.Format( "Denied by {0}", _context.Title( effect.Substring( 5 ) ) );
+		if ( effect.StartsWith( "allow:" ) ) return SuperuserLocale.Format( "From {0}", _context.Title( effect.Substring( 6 ) ), null, null );
+		if ( effect.StartsWith( "deny:" ) ) return SuperuserLocale.Format( "Denied by {0}", _context.Title( effect.Substring( 5 ) ), null, null );
 		return SuperuserLocale.Text( "Not granted" );
 	}
 

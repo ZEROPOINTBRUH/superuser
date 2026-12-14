@@ -51,13 +51,13 @@ public static class SuperuserLocalizationCommand
 		var key = (value ?? "").Trim().ToLowerInvariant();
 		if ( key == "default" || key == "auto" )
 		{
-			var label = SuperuserLocale.Format( "Server default ({0})", SuperuserLocale.NativeName( SuperuserLocale.ServerDefault() ) );
-			return SuperuserLocale.OverrideCode() == "" ? SuperuserLocale.Format( "{0} (current)", label ) : label;
+			var label = SuperuserLocale.Format( "Server default ({0})", SuperuserLocale.NativeName( SuperuserLocale.ServerDefault() ), null, null );
+			return SuperuserLocale.OverrideCode() == "" ? SuperuserLocale.Format( "{0} (current)", label, null, null ) : label;
 		}
 		var normalized = SuperuserLocale.Normalize( value );
 		if ( normalized == "" ) return value ?? "";
 		var name = SuperuserLocale.NativeName( normalized );
-		return normalized == SuperuserLocale.Code() ? SuperuserLocale.Format( "{0} (current)", name ) : name;
+		return normalized == SuperuserLocale.Code() ? SuperuserLocale.Format( "{0} (current)", name, null, null ) : name;
 	}
 
 	/// <summary>
@@ -106,8 +106,8 @@ public static class SuperuserLocalizationCommand
 		var active = SuperuserLocale.Code();
 		var label = SuperuserLocale.NativeName( active );
 		var message = SuperuserLocale.OverrideCode() == ""
-			? SuperuserLocale.Format( "Language reset to server default ({0}).", label )
-			: SuperuserLocale.Format( "Language set to {0}.", label );
+			? SuperuserLocale.Format( "Language reset to server default ({0}).", label, null, null )
+			: SuperuserLocale.Format( "Language set to {0}.", label, null, null );
 		Toast( toastHost, message, "ok" );
 	}
 

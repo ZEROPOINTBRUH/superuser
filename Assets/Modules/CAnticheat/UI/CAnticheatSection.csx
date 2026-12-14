@@ -159,7 +159,7 @@ public sealed class CAnticheatSection : SuperuserMenuSection
 		_preset.SetClass( "disabled", !canPreset );
 		_preset.Tooltip = canPreset ? "" : SuperuserLocale.Text( "Loading a preset needs admin.settings.presets." );
 		var flags = (int)CAnticheatUi.Number( item, "flags24h" );
-		_flags.Text = flags == 1 ? SuperuserLocale.Text( "1 flag in 24 h" ) : SuperuserLocale.Format( "{0} flags in 24 h", flags.ToString() );
+		_flags.Text = flags == 1 ? SuperuserLocale.Text( "1 flag in 24 h" ) : SuperuserLocale.Format( "{0} flags in 24 h", flags.ToString(), null, null );
 		_flags.SetClass( "warn", flags > 0 );
 		Notice( CAnticheatUi.Text( item, "lastId" ), CAnticheatUi.Text( item, "lastText" ) );
 	}

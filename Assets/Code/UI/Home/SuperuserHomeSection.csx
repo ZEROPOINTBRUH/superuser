@@ -118,7 +118,7 @@ public sealed class SuperuserHomeSection : SuperuserMenuSection
 		}
 		for ( int i = 0; i < problems.Count && i < MostProblems; i++ ) AddProblem( problems[i] );
 		if ( problems.Count > MostProblems )
-			_problems.AddChild( new Sandbox.UI.Label( SuperuserLocale.Format( "and {0} more", (problems.Count - MostProblems).ToString() ) ) ).AddClass( "home-more-text" );
+			_problems.AddChild( new Sandbox.UI.Label( SuperuserLocale.Format( "and {0} more", (problems.Count - MostProblems).ToString(), null, null ) ) ).AddClass( "home-more-text" );
 	}
 
 	void AddProblem( SuperuserMenuProblem problem )
@@ -189,7 +189,7 @@ public sealed class SuperuserHomeSection : SuperuserMenuSection
 		if ( string.IsNullOrEmpty( map ) ) return SuperuserLocale.Text( "Unknown" );
 		if ( map.Length > 20 ) return map;
 		for ( int i = 0; i < map.Length; i++ ) if ( map[i] < '0' || map[i] > '9' ) return map;
-		return SuperuserLocale.Format( "Workshop map {0}", map );
+		return SuperuserLocale.Format( "Workshop map {0}", map, null, null );
 	}
 
 	static string StaffOnline( SuperuserMenuData data )
@@ -204,7 +204,7 @@ public sealed class SuperuserHomeSection : SuperuserMenuSection
 			if ( count <= 3 ) names += (names == "" ? "" : ", ") + players[i].Name;
 		}
 		if ( count == 0 ) return SuperuserLocale.Text( "None" );
-		return count > 3 ? SuperuserLocale.Format( "{0} and {1} more", names, (count - 3).ToString() ) : names;
+		return count > 3 ? SuperuserLocale.Format( "{0} and {1} more", names, (count - 3).ToString(), null ) : names;
 	}
 
 	public override void Open( string key )

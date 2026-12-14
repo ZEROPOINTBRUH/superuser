@@ -108,7 +108,7 @@ public sealed class SuperuserHomeReports : Sandbox.UI.Panel
 	void Rebuild( SuperuserMenuData data, SuperuserMenuPage page, bool canHandle )
 	{
 		RemoveClass( "hidden" );
-		_heading.Text = SuperuserLocale.Format( "Open reports ({0})", page.Count.ToString() );
+		_heading.Text = SuperuserLocale.Format( "Open reports ({0})", page.Count.ToString(), null, null );
 		_rows.DeleteChildren( true );
 		_ago.Clear();
 		_agoTicks.Clear();
@@ -182,7 +182,7 @@ public sealed class SuperuserHomeReports : Sandbox.UI.Panel
 	{
 		if ( IsPending( id ) ) return;
 		var verb = handle ? "handle" : "dismiss";
-		var done = SuperuserLocale.Format( handle ? "Handled report #{0}" : "Dismissed report #{0}", shortId );
+		var done = SuperuserLocale.Format( handle ? "Handled report #{0}" : "Dismissed report #{0}", shortId, null, null );
 		var request = SuperuserMenuSections.Change( this, "reports " + verb + " " + id, done, "" );
 		if ( request <= 0 ) return;
 		if ( _pendingIds.Count >= MaximumPending )

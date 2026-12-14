@@ -72,10 +72,10 @@ public sealed class SuperuserLocalizationModule : SuperuserModule
 		if ( isDefault )
 		{
 			var server = SuperuserLocale.ServerDefault();
-			Superuser.Reply( SuperuserLocale.Format( "Language reset to server default ({0}).", SuperuserLocale.NativeName( server ) ) );
+			Superuser.Reply( SuperuserLocale.Format( "Language reset to server default ({0}).", SuperuserLocale.NativeName( server ), null, null ) );
 			return;
 		}
-		Superuser.Reply( SuperuserLocale.Format( "Language set to {0}.", SuperuserLocale.NativeName( normalized ) + " (" + normalized + ")" ) );
+		Superuser.Reply( SuperuserLocale.Format( "Language set to {0}.", SuperuserLocale.NativeName( normalized ) + " (" + normalized + ")", null, null ) );
 	}
 
 	static void SyncDefault( SuperuserLocalizationNet net )

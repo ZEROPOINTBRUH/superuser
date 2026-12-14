@@ -108,7 +108,7 @@ public sealed class SuperuserWarningScreen : PanelComponent
 		var head = card.AddChild<Sandbox.UI.Panel>();
 		Css( head, "flex-direction: row; justify-content: space-between; margin-bottom: 12px" );
 		Text( head, SuperuserLocale.Text( "Warning" ), "font-family: " + font + "; font-size: 13px; font-weight: 600; color: #e0a84a" );
-		if ( count > 1 ) Text( head, SuperuserLocale.Format( "{0} of {1}", "1", count.ToString() ), "font-family: " + font + "; font-size: 12px; color: #8d9098" );
+		if ( count > 1 ) Text( head, SuperuserLocale.Format( "{0} of {1}", "1", count.ToString(), null ), "font-family: " + font + "; font-size: 12px; color: #8d9098" );
 		Text( card, notice.Reason, "font-family: " + font + "; font-size: 20px; color: #ececee; margin-bottom: 12px" );
 		Text( card, notice.PointsLine(), "font-family: " + font + "; font-size: 13px; color: #8d9098; margin-bottom: 4px" );
 		if ( notice.Next != "" ) Text( card, notice.Next, "font-family: " + font + "; font-size: 13px; color: #e0a84a; margin-bottom: 4px" );

@@ -208,7 +208,7 @@ public sealed class SuperuserDropdown : Sandbox.UI.Panel
 			Row( i );
 		}
 
-		if ( _rows.Count == 0 ) _list.AddChild( new Sandbox.UI.Label( SuperuserLocale.Format( "No matches for \"{0}\"", _query ) ) ).AddClass( "list-empty" );
+		if ( _rows.Count == 0 ) _list.AddChild( new Sandbox.UI.Label( SuperuserLocale.Format( "No matches for \"{0}\"", _query, null, null ) ) ).AddClass( "list-empty" );
 
 		_highlight = _rowValues.IndexOf( Value );
 		if ( _highlight < 0 && _rows.Count > 0 && _query != "" ) _highlight = 0;

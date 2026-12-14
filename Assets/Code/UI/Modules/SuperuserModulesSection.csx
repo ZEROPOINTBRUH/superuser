@@ -148,7 +148,7 @@ public sealed class SuperuserModulesSection : SuperuserMenuSection
 		}
 		Forget();
 		var failed = page.State == "failed";
-		_empty.Text = failed ? page.Problem : _query.Search != "" ? SuperuserLocale.Format( "No modules match \"{0}\"", _query.Search ) : SuperuserLocale.Text( "No modules are installed" );
+		_empty.Text = failed ? page.Problem : _query.Search != "" ? SuperuserLocale.Format( "No modules match \"{0}\"", _query.Search, null, null ) : SuperuserLocale.Text( "No modules are installed" );
 		_empty.SetClass( "hidden", shown > 0 && !failed );
 		_empty.SetClass( "error", failed );
 		_pager.Set( _query.Page, Math.Max( 1, page.Pages ) );

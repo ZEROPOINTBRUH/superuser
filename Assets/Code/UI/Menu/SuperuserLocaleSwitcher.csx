@@ -49,7 +49,7 @@ public sealed class SuperuserLocaleSwitcher : Sandbox.UI.Panel
 
 		var list = popover.AddChild<Sandbox.UI.Panel>( "dropdown-list lang-list" );
 		var overrideCode = SuperuserLocale.OverrideCode();
-		var serverLabel = SuperuserLocale.Format( "Server default ({0})", SuperuserLocale.NativeName( SuperuserLocale.ServerDefault() ) );
+		var serverLabel = SuperuserLocale.Format( "Server default ({0})", SuperuserLocale.NativeName( SuperuserLocale.ServerDefault() ), null, null );
 		AddRow( list, "default", serverLabel, "AUTO", overrideCode == "" );
 		list.AddChild<Sandbox.UI.Panel>( "lang-sep" );
 

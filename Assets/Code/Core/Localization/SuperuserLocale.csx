@@ -233,7 +233,10 @@ public static class SuperuserLocale
 		return english;
 	}
 
-	/// <summary>Translates <paramref name="english"/> and substitutes {0}, {1} and {2} in a single pass.</summary>
+	/// <summary>
+	/// Translates <paramref name="english"/> and substitutes {0}, {1} and {2} in a single pass. Pass all four arguments
+	/// (null for unused slots): Breen's compiled calls can throw an index error when optional arguments are left out.
+	/// </summary>
 	public static string Format( string english, string a, string b = null, string c = null )
 	{
 		var template = Text( english );
