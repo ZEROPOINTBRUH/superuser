@@ -62,9 +62,9 @@ public static class CAnticheatUi
 		if ( unix <= 0 ) return SuperuserLocale.Text( "never" );
 		var seconds = Now() - unix;
 		if ( seconds < 60 ) return SuperuserLocale.Text( "just now" );
-		if ( seconds < 3600 ) return SuperuserLocale.Format( "{0} min ago", (seconds / 60).ToString() );
-		if ( seconds < 86400 ) return SuperuserLocale.Format( "{0} h ago", (seconds / 3600).ToString() );
-		return SuperuserLocale.Format( "{0} d ago", (seconds / 86400).ToString() );
+		if ( seconds < 3600 ) return SuperuserLocale.Format( "{0} min ago", (seconds / 60).ToString(), null, null );
+		if ( seconds < 86400 ) return SuperuserLocale.Format( "{0} h ago", (seconds / 3600).ToString(), null, null );
+		return SuperuserLocale.Format( "{0} d ago", (seconds / 86400).ToString(), null, null );
 	}
 
 	/// <summary>2026-12-06 14:03:12 UTC.</summary>
@@ -80,7 +80,7 @@ public static class CAnticheatUi
 	/// <summary>A check's action for people: its own, or "Default (Log only)".</summary>
 	public static string Action( string own, string fallback )
 	{
-		if ( own == "" || own == "default" ) return SuperuserLocale.Format( "Default ({0})", SuperuserLocale.Text( CAnticheatActions.Title( fallback ) ) );
+		if ( own == "" || own == "default" ) return SuperuserLocale.Format( "Default ({0})", SuperuserLocale.Text( CAnticheatActions.Title( fallback ) ), null, null );
 		return SuperuserLocale.Text( CAnticheatActions.Title( own ) );
 	}
 

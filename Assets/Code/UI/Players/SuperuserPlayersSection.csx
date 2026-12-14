@@ -185,7 +185,7 @@ public sealed class SuperuserPlayersSection : SuperuserMenuSection
 		_shownStamp = _page.Stamp;
 		if ( _query.List == "recent" ) _recentCount.Text = _page.Count.ToString();
 		if ( _query.List == "seen" && _query.Search == "" ) _seenCount.Text = _page.Count.ToString();
-		Current().Empty = _page.State == "failed" ? _page.Problem : _query.Search != "" ? SuperuserLocale.Format( "Nobody matches \"{0}\"", _query.Search ) : SuperuserLocale.Text( EmptyText() );
+		Current().Empty = _page.State == "failed" ? _page.Problem : _query.Search != "" ? SuperuserLocale.Format( "Nobody matches \"{0}\"", _query.Search, null, null ) : SuperuserLocale.Text( EmptyText() );
 		Fill();
 		_pager.Set( _page.Query.Page, Math.Max( 1, _page.Pages ) );
 	}

@@ -123,7 +123,7 @@ public sealed class SuperuserPlayerActions : Sandbox.UI.Panel
 		_notesBadge.Text = _notesCount > 99 ? "99+" : _notesCount.ToString();
 		_notesBadge.SetClass( "hidden", !hasCount );
 		_notesButton.Tooltip = hasCount
-			? SuperuserLocale.Format( "Staff notes ({0}): view, add or delete", _notesCount.ToString() )
+			? SuperuserLocale.Format( "Staff notes ({0}): view, add or delete", _notesCount.ToString(), null, null )
 			: SuperuserLocale.Text( "Staff notes: view or add a note" );
 	}
 

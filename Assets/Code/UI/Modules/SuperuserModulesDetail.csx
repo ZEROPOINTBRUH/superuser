@@ -178,7 +178,7 @@ public sealed class SuperuserModulesDetail : Sandbox.UI.Panel
 			var id = sections[i].Id;
 			var title = sections[i].Section.Title();
 			System.Action go = () => { SuperuserMenuSections.Go( this, id, "" ); };
-			_sectionActions.AddChild( new SuperuserButton( SuperuserLocale.Format( "Open {0}", title ), "secondary", go ) );
+			_sectionActions.AddChild( new SuperuserButton( SuperuserLocale.Format( "Open {0}", title, null, null ), "secondary", go ) );
 		}
 	}
 

@@ -529,7 +529,7 @@ public sealed class SuperuserMenuRoot : Sandbox.UI.Panel
 			_away.AddClass( "menu-away" );
 		}
 		_away.DeleteChildren( true );
-		_away.AddChild( new Sandbox.UI.Label( SuperuserLocale.Format( "{0} is in its own window.", slot.Section.Title() ) ) ).AddClass( "menu-away-text" );
+		_away.AddChild( new Sandbox.UI.Label( SuperuserLocale.Format( "{0} is in its own window.", slot.Section.Title(), null, null ) ) ).AddClass( "menu-away-text" );
 		var id = slot.Id;
 		var actions = _away.AddChild<Sandbox.UI.Panel>( "menu-away-actions" );
 		System.Action front = () => { Go( id, "" ); };

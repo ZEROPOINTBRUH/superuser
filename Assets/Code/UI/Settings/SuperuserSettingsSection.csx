@@ -64,7 +64,7 @@ public sealed class SuperuserSettingsSection : SuperuserMenuSection
 		var row = _menu.Add( new SuperuserPropertyRow( SuperuserLocale.Text( "Language" ), "dropdown" ) );
 		row.SetTip( SuperuserLocale.Text( "Display language for this admin menu." ) );
 		var dropdown = row.AddDropdown();
-		dropdown.Add( "", SuperuserLocale.Format( "Server default ({0})", SuperuserLocale.NativeName( SuperuserLocale.ServerDefault() ) ) );
+		dropdown.Add( "", SuperuserLocale.Format( "Server default ({0})", SuperuserLocale.NativeName( SuperuserLocale.ServerDefault() ), null, null ) );
 		var codes = SuperuserLocale.Codes();
 		for ( int i = 0; i < codes.Count && i < SuperuserLocale.LanguageCount; i++ )
 			dropdown.Add( codes[i], SuperuserLocale.NativeName( codes[i] ) );

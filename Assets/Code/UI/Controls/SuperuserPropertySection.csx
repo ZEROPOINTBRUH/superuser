@@ -42,7 +42,7 @@ public sealed class SuperuserPropertySection : Sandbox.UI.Panel
 		SuperuserIcons.Add( header, "chevron-right" ).AddClass( "section-chevron" );
 		header.AddChild( new Sandbox.UI.Label( display ) ).AddClass( "section-title" );
 		System.Action reset = ResetAll;
-		_reset = header.AddChild( new SuperuserIconButton( "reset", SuperuserLocale.Format( "Reset {0}", display ), "", reset ) );
+		_reset = header.AddChild( new SuperuserIconButton( "reset", SuperuserLocale.Format( "Reset {0}", display, null, null ), "", reset ) );
 		_reset.AddClass( "section-reset" );
 		_count = header.AddChild( new Sandbox.UI.Label( "" ) );
 		_count.AddClass( "section-count" );

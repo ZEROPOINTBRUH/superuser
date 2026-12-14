@@ -496,7 +496,7 @@ public sealed class SuperuserPlayerProfile : Sandbox.UI.Panel
 		var state = row.AddChild( new SuperuserTableIconCell() );
 		state.AddClass( "player-states" );
 		state.Set( linked.Banned ? "ban" : "", linked.Banned ? "error" : "", linked.Banned ? SuperuserLocale.Text( "Banned" ) : "" );
-		row.Tooltip = SuperuserLocale.Format( "Open {0}", linked.SteamId );
+		row.Tooltip = SuperuserLocale.Format( "Open {0}", linked.SteamId, null, null );
 		var id = linked.SteamId;
 		System.Action open = () => { Other( id ); };
 		row.AddEventListener( "onclick", open );

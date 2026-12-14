@@ -285,7 +285,7 @@ public sealed class SuperuserTable : Sandbox.UI.Panel
 		_changed.Clear();
 		var none = _order.Count == 0;
 		_empty.SetClass( "hidden", !none );
-		if ( none ) _empty.Text = _query != "" ? SuperuserLocale.Format( "No matches for \"{0}\"", _query ) : Empty;
+		if ( none ) _empty.Text = _query != "" ? SuperuserLocale.Format( "No matches for \"{0}\"", _query, null, null ) : Empty;
 	}
 
 	// The row panels, made once (after the columns are known)
