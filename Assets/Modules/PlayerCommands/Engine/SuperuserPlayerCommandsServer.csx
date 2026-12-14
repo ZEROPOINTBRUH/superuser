@@ -43,12 +43,27 @@ public sealed class SuperuserPlayerCommandsServer
 			Schedule = SuperuserPlayerCommandsSchedule.Read( SuperuserJson.Parse( saved ), now, dropped );
 			foreach ( var task in dropped )
 				Log.Info( $"Superuser player commands: the {task.Describe()} set for {SuperuserUtc.Text( task.At )} was missed while the server was down; it won't run." );
-			if ( dropped.Count > 0 ) SaveSchedule();
+			var cancelled = DropMapLoads();
+			if ( dropped.Count > 0 || cancelled > 0 ) SaveSchedule();
 		}
 		catch ( Exception e )
 		{
 			Log.Warning( "Superuser player commands: the schedule couldn't be read, nothing is scheduled: " + e.Message );
 		}
+	}
+
+	// Restarts and map changes scheduled before this version can't run (nor be warned about): they leave the schedule
+	int DropMapLoads()
+	{
+		var cancelled = 0;
+		foreach ( var task in Schedule.All() )
+		{
+			if ( task.Kind == SuperuserPlayerCommandsTask.Announce || !Schedule.Remove( task.Id ) ) continue;
+			cancelled++;
+			Log.Warning( $"Superuser player commands: cancelled the {task.Describe()} set for {SuperuserUtc.Text( task.At )}. {NoMapLoads}" );
+		}
+
+		return cancelled;
 	}
 
 	/// <summary>Saves who may join; null when saved, else why not.</summary>
