@@ -63,43 +63,7 @@ public sealed class SuperuserMapsHost
 	{
 		if ( !Allowed( net, caller, true ) ) return;
 		Watch( caller );
-		map = (map ?? "").Trim();
-		var restart = map == "";
-		if ( !restart && !SuperuserMapsLists.IsIdent( map ) )
-		{
-			net.SendRefusal( caller, "That isn't a map's sbox.game ident, such as facepunch.construct." );
-			return;
-		}
-
-		if ( seconds != 0 && seconds != 10 && seconds != 30 && seconds != 60 )
-		{
-			net.SendRefusal( caller, "The countdown is none, 10, 30 or 60 seconds." );
-			return;
-		}
-
-		if ( seconds != 0 && !Counts( caller ) )
-		{
-			net.SendRefusal( caller, "You can't count down a map change: you need maps.change." );
-			return;
-		}
-
-		if ( _change.Stage != "" )
-		{
-			net.SendRefusal( caller, _change.Stage == "loading" ? $"The server is already loading {_change.Title}." : $"A map change to {_change.Title} is already under way; cancel it first." );
-			return;
-		}
-
-		var current = CurrentMap();
-		if ( restart && current == "" )
-		{
-			net.SendRefusal( caller, "The map being played can't be told, so it can't be restarted." );
-			return;
-		}
-
-		_change.Begin( restart ? current : map, restart, seconds, caller );
-		if ( restart ) Accepted( net, current );
-		else net.Check( _change.Token, map );
-		Push( net );
+		net.SendRefusal( caller, SuperuserMapsLists.NoMapLoads );
 	}
 
 	public void AskCancel( SuperuserMapsNet net, Connection caller )

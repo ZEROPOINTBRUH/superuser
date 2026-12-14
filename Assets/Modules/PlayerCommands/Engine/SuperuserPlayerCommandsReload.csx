@@ -46,14 +46,11 @@ public sealed class SuperuserPlayerCommandsReload
 		}
 	}
 
-	/// <summary>Saves a map load due at <c>at</c>; null when saved, else why not (then nothing is pending).</summary>
-	public string Wait( string map, long at )
+	/// <summary>Forgets a pending map load (maps can't be loaded on this Sandbox version); null when saved, else why not.</summary>
+	public string Drop()
 	{
-		Pending = map;
-		PendingAt = at;
-		var unsaved = Save();
-		if ( unsaved is not null ) Pending = "";
-		return unsaved;
+		Pending = "";
+		return Save();
 	}
 
 	/// <summary>

@@ -11,8 +11,11 @@ public sealed class SuperuserPlayerCommandsServer
 	public const string BypassPermission = "playercommands.lock.bypass";
 	public const string GateMarkTag = "superuser_gate_listening";
 
-	/// <summary>Seconds between asking for a map change or restart and the load, so the answer and the audit get out first.</summary>
-	public const long LoadDelay = 3;
+	/// <summary>
+	/// Why /map, /restart and their scheduled forms refuse: Sandbox removed its map change (Player.ChangeMap), and
+	/// scripts can't set the map a reload loads.
+	/// </summary>
+	public const string NoMapLoads = "Map changes and restarts aren't possible on this Sandbox version.";
 
 	public SuperuserPlayerCommandsGate Gate { get; private set; } = new SuperuserPlayerCommandsGate();
 	public SuperuserPlayerCommandsSchedule Schedule { get; private set; } = new SuperuserPlayerCommandsSchedule();
@@ -102,9 +105,6 @@ public sealed class SuperuserPlayerCommandsServer
 	public static string ActionPermission( string kind )
 		=> SuperuserPlayerCommandsCatalog.Prefix + (kind == SuperuserPlayerCommandsTask.Announce ? "announce" : "map");
 
-	/// <summary>Loads the map after <see cref="LoadDelay"/> seconds (saved, so a module restart meanwhile keeps it); null when saved, else why not.</summary>
-	public string LoadSoon( string map ) => Reload.Wait( map, SuperuserUtc.Seconds( DateTime.UtcNow ) + LoadDelay );
-
 	/// <summary>Once a second: a map load that was asked for, warnings before scheduled restarts and map changes, then whatever is due.</summary>
 	public void Tick( SuperuserPlayerCommandsNet net )
 	{
@@ -154,45 +154,12 @@ public sealed class SuperuserPlayerCommandsServer
 		return any is null ? "" : any.MapName ?? "";
 	}
 
-	// The map loads: the players on now may come back through a lock or whitelist, and nothing stays pending. When that
-	// can't be saved the load doesn't happen (a saved pending load would run again after it)
+	// A map load came due (one asked for before this version, or a scheduled restart or map change): it can't happen, so
+	// it is dropped and not tried again
 	void Leave( string map )
 	{
-		var unsaved = Reload.Leaving( SuperuserUtc.Seconds( DateTime.UtcNow ) );
-		if ( unsaved is not null )
-		{
-			Log.Warning( $"Superuser player commands: {map} wasn't loaded because the returning players couldn't be saved: {unsaved}" );
-			return;
-		}
-
-		ChangeMap( map );
-	}
-
-	/// <summary>Loads a map through Sandbox's own map change (its admin event and notice), which reloads the game.</summary>
-	static void ChangeMap( string map )
-	{
-		if ( string.IsNullOrEmpty( map ) )
-		{
-			Log.Warning( "Superuser player commands: no map to load." );
-			return;
-		}
-
-		Player.ChangeMap( map );
-	}
-
-	/// <summary>
-	/// Whether text can name a map: a package ident (org.name, optionally #version), a path, or a Workshop item number
-	/// (what the scene's map instance holds for a Workshop map), without spaces.
-	/// </summary>
-	public static bool IsMapName( string text )
-	{
-		if ( string.IsNullOrEmpty( text ) || text.Length > 128 ) return false;
-		foreach ( var character in text )
-		{
-			var ok = char.IsLetterOrDigit( character ) || character == '.' || character == '_' || character == '-' || character == '/' || character == '#';
-			if ( !ok ) return false;
-		}
-
-		return text.Contains( "." ) || text.Contains( "/" ) || SuperuserSteamId.IsDigits( text );
+		var unsaved = Reload.Drop();
+		var note = unsaved is null ? "" : " (the dropped load couldn't be saved: " + unsaved + ")";
+		Log.Warning( $"Superuser player commands: {map} wasn't loaded. {NoMapLoads}{note}" );
 	}
 }

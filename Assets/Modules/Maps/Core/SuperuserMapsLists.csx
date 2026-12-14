@@ -6,6 +6,9 @@
 /// </summary>
 public sealed class SuperuserMapsLists
 {
+	/// <summary>Why Change map and Restart are off: Sandbox removed the map change scripts could use.</summary>
+	public const string NoMapLoads = "Map changes and restarts aren't possible on this Sandbox version.";
+
 	public const int MostFavourites = 50;
 	public const int MostRecent = 10;
 
