@@ -18,10 +18,14 @@ public static class SuperuserPlayerCommandsScheduleCommands
 		var detail = Superuser.HasArg( "detail" ) ? Superuser.ArgText( "detail" ).Trim() : "";
 		var now = SuperuserUtc.Seconds( DateTime.UtcNow );
 		var seconds = SuperuserPlayerCommandsWhen.SecondsFrom( when, now );
+		if ( kind != SuperuserPlayerCommandsTask.Announce )
+		{
+			Superuser.Refuse( "failed", SuperuserPlayerCommandsServer.NoMapLoads );
+			return;
+		}
+
 		var problem = seconds < 0 ? $"'{when}' isn't a time: give a length such as 10m or 2h, or a time of day in UTC such as 21:40 (at most a week ahead)."
-			: kind == SuperuserPlayerCommandsTask.Map && !SuperuserPlayerCommandsServer.IsMapName( detail ) ? "Give the map after the time, such as /schedule map 30m facepunch.construct."
-			: kind == SuperuserPlayerCommandsTask.Announce && (detail == "" || detail.Length > SuperuserPlayerCommandsWorld.MaximumAnnouncement) ? $"Give the announcement after the time, 1 to {SuperuserPlayerCommandsWorld.MaximumAnnouncement} characters."
-			: kind == SuperuserPlayerCommandsTask.Restart && detail != "" ? "A restart takes nothing after the time." : null;
+			: detail == "" || detail.Length > SuperuserPlayerCommandsWorld.MaximumAnnouncement ? $"Give the announcement after the time, 1 to {SuperuserPlayerCommandsWorld.MaximumAnnouncement} characters." : null;
 		if ( problem is not null )
 		{
 			Superuser.Refuse( "invalid", problem );

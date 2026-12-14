@@ -11,8 +11,10 @@ public static class SuperuserPlayerCommandsServerCommands
 		{
 			case "cleanup": Cleanup( net ); return;
 			case "undospawns": UndoSpawns( world ); return;
-			case "map": Map( net, server, Superuser.ArgText( "map" ) ); return;
-			case "restart": Map( net, server, "" ); return;
+			case "map":
+			case "restart":
+				Superuser.Refuse( "failed", SuperuserPlayerCommandsServer.NoMapLoads );
+				return;
 			case "lock": Lock( server, true ); return;
 			case "unlock": Lock( server, false ); return;
 			case "whitelist": Whitelist( server, caller ); return;
@@ -77,27 +79,6 @@ public static class SuperuserPlayerCommandsServerCommands
 		var removed = world.Spawns.Undo( id, count );
 		if ( removed == 0 ) Superuser.Refuse( "nochange", $"Nothing {who} spawned is left to take back." );
 		else Superuser.Reply( $"Took back {who}'s latest {(count == 1 ? "spawn" : count + " spawns")}: {removed} objects removed." );
-	}
-
-	static void Map( SuperuserPlayerCommandsNet net, SuperuserPlayerCommandsServer server, string map )
-	{
-		var restart = map == "";
-		if ( restart ) map = SuperuserPlayerCommandsServer.CurrentMap();
-		if ( !SuperuserPlayerCommandsServer.IsMapName( map ) )
-		{
-			Superuser.Refuse( restart ? "failed" : "invalid", restart ? "The current map can't be told, so it can't be loaded again." : $"'{map}' isn't a map name, such as facepunch.construct." );
-			return;
-		}
-
-		var unsaved = server.LoadSoon( map );
-		if ( unsaved is not null )
-		{
-			Superuser.Refuse( "storage", unsaved );
-			return;
-		}
-
-		net.Announce( restart ? "The server restarts in a moment." : $"The map changes to {map} in a moment." );
-		Superuser.Reply( restart ? $"Restarting on {map}: everyone reloads in {SuperuserPlayerCommandsServer.LoadDelay:0} s." : $"Changing the map to {map}: everyone reloads in {SuperuserPlayerCommandsServer.LoadDelay:0} s." );
 	}
 
 	static void Lock( SuperuserPlayerCommandsServer server, bool locking )
