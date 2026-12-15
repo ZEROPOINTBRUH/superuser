@@ -107,11 +107,7 @@ public sealed class SuperuserModulesSection : SuperuserMenuSection
 	public override void Update()
 	{
 		if ( _body is null ) return;
-		if ( _open != "" )
-		{
-			_detail.FilterSearch();
-			_detail.UpdatePanels();
-		}
+		if ( _open != "" ) _detail.UpdatePanels();
 		var data = SuperuserMenuSections.Data( _body );
 		var typed = _search.Text ?? "";
 		if ( typed != _typed )

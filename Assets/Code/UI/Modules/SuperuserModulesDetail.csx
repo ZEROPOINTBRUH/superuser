@@ -8,12 +8,10 @@
 public sealed class SuperuserModulesDetail : Sandbox.UI.Panel
 {
 	const int CollapseAboveGroups = 3;
-	const int SearchAboveSettings = 8;
 	const int MostSettings = 512;
 	const int MostSections = 16;
 	const int MostPanels = 8;
 	const int MostPanelTypes = 256;
-	const int MostPanelDescendants = 4096;
 
 	SuperuserModulesSection _section;
 	Sandbox.UI.Label _title;
@@ -26,17 +24,15 @@ public sealed class SuperuserModulesDetail : Sandbox.UI.Panel
 	Sandbox.UI.Panel _problems;
 	Sandbox.UI.Panel _info;
 	Sandbox.UI.Panel _settingsHolder;
-	Sandbox.UI.Panel _searchHolder;
+	SuperuserSettingsBar _bar;
 	Sandbox.UI.Panel _panelsHolder;
 	List<SuperuserModulePanel> _panels = new List<SuperuserModulePanel>();
 	string _panelsFor = "";
-	SuperuserTextField _search;
 	List<SuperuserPropertySection> _groups = new List<SuperuserPropertySection>();
 	List<SuperuserMenuSettingRow> _settingRows = new List<SuperuserMenuSettingRow>();
 	List<string> _settingKeys = new List<string>();
 	string _module = "";
 	string _settingsShape = "";
-	string _query = "";
 	string _tone = "";
 	int _stamp = -1;
 	bool _other;
@@ -59,17 +55,14 @@ public sealed class SuperuserModulesDetail : Sandbox.UI.Panel
 		_toggle = switchHolder.AddChild( new SuperuserToggle() );
 		System.Action<bool> flipped = on => { _section.Switched( _module, on ); };
 		_toggle.Changed = flipped;
-		_scroll = AddChild<Sandbox.UI.Panel>( "modules-scroll" );
-		_scroll.AddClass( "superuser-scroll" );
-		_scroll.CanDragScroll = false;
+		_bar = AddChild( new SuperuserSettingsBar() );
+		_scroll = AddChild<Sandbox.UI.Panel>( "superuser-scroll" );
 		_description = _scroll.AddChild( new Sandbox.UI.Label( "" ) );
 		_description.AddClass( "modules-text" );
 		_problems = _scroll.AddChild<Sandbox.UI.Panel>( "modules-info" );
-		// The settings search comes first, above the module's own blocks, so it never moves as they grow
-		_searchHolder = _scroll.AddChild<Sandbox.UI.Panel>( "modules-settings" );
-		_searchHolder.Style.Display = Sandbox.UI.DisplayMode.None;
-		_panelsHolder = _scroll.AddChild<Sandbox.UI.Panel>( "modules-settings" );
-		_settingsHolder = _scroll.AddChild<Sandbox.UI.Panel>( "modules-settings" );
+		_bar.Bind( _scroll );
+		_panelsHolder = _scroll.AddChild<Sandbox.UI.Panel>( "settings-categories" );
+		_settingsHolder = _scroll.AddChild<Sandbox.UI.Panel>( "settings-categories" );
 		_info = _scroll.AddChild<Sandbox.UI.Panel>( "modules-info" );
 	}
 
@@ -90,41 +83,14 @@ public sealed class SuperuserModulesDetail : Sandbox.UI.Panel
 		_problems.DeleteChildren( true );
 		_info.DeleteChildren( true );
 		_settingsHolder.DeleteChildren( true );
-		_searchHolder.DeleteChildren( true );
-		_searchHolder.Style.Display = Sandbox.UI.DisplayMode.None;
-		_search = null;
-		_query = "";
+		if ( !_bar.Clear() ) _bar.Refresh();
 		_groups.Clear();
 		_settingRows.Clear();
 		_settingKeys.Clear();
 		_settingsShape = "";
 	}
 
-	/// <summary>Updates the filter as the user types: the settings and the property sections in the module's own blocks.</summary>
-	public void FilterSearch()
-	{
-		if ( _search is null ) return;
-		var query = (_search.Text ?? "").Trim().ToLowerInvariant();
-		if ( query == _query ) return;
-		_query = query;
-		for ( int i = 0; i < _groups.Count; i++ ) _groups[i].Filter( _query );
-		var seen = 0;
-		foreach ( var child in _panelsHolder.Descendants )
-		{
-			if ( ++seen > MostPanelDescendants ) break;
-			var section = child as SuperuserPropertySection;
-			if ( section is not null ) section.Filter( _query );
-		}
-	}
-
-	/// <summary>Clears the settings search if non-empty; true when cleared.</summary>
-	public bool ClearSearch()
-	{
-		if ( _search is null || (_search.Text ?? "") == "" ) return false;
-		_search.Text = "";
-		FilterSearch();
-		return true;
-	}
+	public bool ClearSearch() => _bar.Clear();
 
 	/// <summary>The data changed: the module's details (asked again when its list changed) and its settings show it.</summary>
 	public void Pulse( SuperuserMenuData data )
@@ -205,6 +171,7 @@ public sealed class SuperuserModulesDetail : Sandbox.UI.Panel
 		_panels.Clear();
 		_panelsHolder.DeleteChildren( true );
 		_panelsFor = "";
+		_bar.Refresh();
 	}
 
 	// The blocks the module adds to its page, made once per opening while it runs, in their order
@@ -240,8 +207,7 @@ public sealed class SuperuserModulesDetail : Sandbox.UI.Panel
 			catch ( Exception e ) { Log.Warning( "Superuser modules: " + _panels[i].GetType().Name + " failed to build: " + e.Message ); }
 		}
 
-		// New blocks start unfiltered: a search already typed applies to them on the next update
-		_query = "";
+		_bar.Refresh();
 	}
 
 	static void Hide( SuperuserModulePanel panel )
@@ -292,38 +258,21 @@ public sealed class SuperuserModulesDetail : Sandbox.UI.Panel
 	void Rebuild( List<SuperuserMenuSetting> settings, string id )
 	{
 		_settingsHolder.DeleteChildren( true );
-		_searchHolder.DeleteChildren( true );
-		_searchHolder.Style.Display = Sandbox.UI.DisplayMode.None;
-		_search = null;
-		_query = "";
 		_groups.Clear();
 		_settingRows.Clear();
 		_settingKeys.Clear();
 		var matching = Collect( settings, id );
-		if ( matching.Count == 0 ) return;
-		var groupCount = CountGroups( matching );
-		if ( matching.Count > SearchAboveSettings ) BuildSearch();
-		var collapseRest = groupCount > CollapseAboveGroups;
+		var collapseRest = CountGroups( matching ) > CollapseAboveGroups;
 		for ( int i = 0; i < matching.Count && i < MostSettings; i++ )
 		{
 			var title = matching[i].Group != "" ? matching[i].Group : "Settings";
-			var group = Group( title, collapseRest );
+			var group = Group( title, collapseRest, matching[i].Key );
 			var keeper = Keeper( SuperuserMenuSettingRow.Make( matching[i], group ) );
 			if ( keeper is null ) continue;
 			_settingRows.Add( keeper );
 			_settingKeys.Add( matching[i].Key );
 		}
-	}
-
-	void BuildSearch()
-	{
-		_searchHolder.Style.Display = null;
-		var well = _searchHolder.AddChild<Sandbox.UI.Panel>( "superuser-search-field modules-settings-search" );
-		SuperuserIcons.Add( well, "search" );
-		_search = well.AddChild( new SuperuserTextField() );
-		_search.AddClass( "superuser-search" );
-		_search.Placeholder = SuperuserLocale.Text( "Search settings" );
-		_search.MaxLength = 64;
+		_bar.Refresh();
 	}
 
 	static List<SuperuserMenuSetting> Collect( List<SuperuserMenuSetting> settings, string id )
@@ -342,12 +291,13 @@ public sealed class SuperuserModulesDetail : Sandbox.UI.Panel
 		return seen.Count;
 	}
 
-	SuperuserPropertySection Group( string title, bool collapseRest )
+	SuperuserPropertySection Group( string title, bool collapseRest, string key )
 	{
 		for ( int i = 0; i < _groups.Count; i++ )
 			if ( _groups[i].Title == title ) return _groups[i];
 		var open = !collapseRest || _groups.Count == 0;
 		var group = _settingsHolder.AddChild( new SuperuserPropertySection( title, open ) );
+		group.AsCategory( _module, key, open );
 		_groups.Add( group );
 		return group;
 	}

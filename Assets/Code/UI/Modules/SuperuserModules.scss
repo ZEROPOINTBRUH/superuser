@@ -119,24 +119,7 @@
 	&.muted { color: $text-2; }
 }
 
-.modules-scroll
-{
-	flex-direction: column;
-	flex-grow: 1;
-	min-height: 0;
-	gap: $s-4;
-	padding-top: $s-2;
-	// Room for the 3px scrollbar, which sits over the right padding
-	padding-right: $s-2;
-}
-
-.modules-info, .modules-settings { flex-direction: column; flex-shrink: 0; gap: $s-3; }
-// As wide as the sections under it; focused, the well lifts a tone instead of the ring (the scroll's edge cut the
-// ring's left side, and a white box read as a different control from the rows around it)
-.superuser-search-field.modules-settings-search
-{
-	&:focus-within { outline: none; background-color: $bg-well-hover; }
-}
+.modules-info { flex-direction: column; flex-shrink: 0; gap: $s-3; }
 
 .modules-part
 {

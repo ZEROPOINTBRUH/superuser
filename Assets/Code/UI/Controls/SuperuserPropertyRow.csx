@@ -1,7 +1,7 @@
 /// <summary>
 /// One property, 28px: its name on the left (about 40%), its control on the right (a slider, a dropdown, a toggle or
 /// any panel), and an optional one-line hint under the name. The row lifts a tone under the mouse; a value changed
-/// from its default lights the section's reset (nothing on the row itself); double-clicking the name resets it.
+/// from its default lights the section's reset and, on settings pages, the row's own reset.
 /// Right-clicking asks the owner for its menu (Copy, Paste, Reset). Values travel as strings, so one clipboard serves
 /// every kind.
 /// </summary>
@@ -15,6 +15,7 @@ public sealed class SuperuserPropertyRow : Sandbox.UI.Panel
 	Sandbox.UI.Panel _line;
 	Sandbox.UI.Panel _name;
 	Sandbox.UI.Label _hint;
+	SuperuserIconButton _reset;
 
 	/// <summary>The property's name.</summary>
 	public string Title { get; private set; }
@@ -118,11 +119,12 @@ public sealed class SuperuserPropertyRow : Sandbox.UI.Panel
 	{
 		get
 		{
+			var changed = ChangedWhen;
+			if ( changed is not null ) return changed();
 			if ( Slider is not null ) return MathF.Abs( Slider.Value - Slider.Default ) > (Slider.Max - Slider.Min) * 0.0005f;
 			if ( Toggle is not null ) return Toggle.Value != Toggle.Default;
 			if ( Dropdown is not null ) return Dropdown.Value != Dropdown.Default;
-			var changed = ChangedWhen;
-			return changed is not null && changed();
+			return false;
 		}
 	}
 
@@ -137,14 +139,26 @@ public sealed class SuperuserPropertyRow : Sandbox.UI.Panel
 		if ( Dropdown is not null ) Dropdown.Set( value, true );
 	}
 
+	// Allocate only for modified rows. The reserved space keeps the track steady during a drag.
+	public void ShowReset( bool show )
+	{
+		if ( _reset is null && show )
+		{
+			System.Action reset = Reset;
+			_reset = AddChild( new SuperuserIconButton( "reset", SuperuserLocale.Format( "Reset {0}", Title, null, null ), "", reset ) );
+			_reset.AddClass( "row-reset" );
+		}
+		if ( _reset is not null && _reset.HasClass( "hidden" ) == show ) _reset.SetClass( "hidden", !show );
+	}
+
 	/// <summary>Back to its default.</summary>
 	public void Reset()
 	{
-		if ( Slider is not null ) Slider.Set( Slider.Default, true );
-		if ( Toggle is not null ) Toggle.Set( Toggle.Default, true );
-		if ( Dropdown is not null ) Dropdown.Set( Dropdown.Default, true );
 		var reset = ResetWith;
 		if ( reset is not null ) reset();
+		else if ( Slider is not null ) Slider.Set( Slider.Default, true );
+		else if ( Toggle is not null ) Toggle.Set( Toggle.Default, true );
+		else if ( Dropdown is not null ) Dropdown.Set( Dropdown.Default, true );
 	}
 
 	/// <summary>Is <paramref name="query"/> (lower case) in its name or hint?</summary>

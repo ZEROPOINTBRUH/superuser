@@ -23,6 +23,8 @@ public sealed class SuperuserMenuSetting
 	/// </summary>
 	public string Kind { get; set; } = "text";
 
+	public bool HasDefault { get; set; }
+	public float Step { get; set; }
 	public float Min { get; set; }
 	public float Max { get; set; } = 100f;
 	public List<string> Choices { get; set; } = new List<string>();

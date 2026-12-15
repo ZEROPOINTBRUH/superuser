@@ -324,21 +324,6 @@
 // Settings
 .setting-field { flex-grow: 1; min-width: 160px; }
 
-.settings-server
-{
-	flex-direction: column;
-	flex-shrink: 0;
-	gap: $s-4;
-}
-.settings-scroll
-{
-	flex-direction: column;
-	flex-grow: 1;
-	min-height: 0;
-	overflow-y: scroll;
-	gap: $s-4;
-}
-
 // Home: problems and activity on the left, the server at a glance on the right
 .home-columns
 {

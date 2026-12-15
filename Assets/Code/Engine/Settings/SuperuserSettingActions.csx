@@ -7,6 +7,7 @@
 public static class SuperuserSettingActions
 {
 	public const string RankFlag = "--rank";
+	public const string CategoryFlag = "--category";
 
 	/// <summary>
 	/// Checked before a command is audited: <c>set</c> and <c>reset</c> run only for those who may change the named
@@ -44,6 +45,11 @@ public static class SuperuserSettingActions
 	public static SuperuserCommandResult Set( SuperuserHostState state, SuperuserHost host, Connection caller, string actor, SuperuserArguments arguments, bool reset )
 	{
 		var key = arguments.Text( "key" ).ToLowerInvariant();
+		if ( reset && arguments.Has( "for" ) && arguments.Text( "for" ) == CategoryFlag )
+		{
+			if ( arguments.Has( "rank" ) ) return Refused( "invalid", "A category reset can't take a rank." );
+			return ResetCategory( state, host, caller, actor, key );
+		}
 		var rank = RankOf( arguments );
 		if ( rank is null ) return Refused( "invalid", $"Name the rank after {RankFlag}: set <key> <value> {RankFlag} <rank>." );
 		var definition = state.Settings.Registry.Definition( key );
@@ -54,6 +60,59 @@ public static class SuperuserSettingActions
 		var refused = OwnersRefusal( state, actor, definition ) ?? (rank == "" ? null : RankRefusal( state, actor, rank ));
 		if ( refused is not null ) return refused;
 		return reset ? Reset( state, definition, rank ) : Change( state, definition, rank, value );
+	}
+
+	// One rate-limited request. Derive membership on the host from the same permission- and owner-filtered
+	// list as the menu. Never accept a client-supplied list of settings or remove rank overrides.
+	static SuperuserCommandResult ResetCategory( SuperuserHostState state, SuperuserHost host, Connection caller, string actor, string key )
+	{
+		var visible = SuperuserSettings.Visible( state, actor, SuperuserMenuParts.MostSettings );
+		JsonObject anchor = null;
+		foreach ( var node in visible )
+			if ( node is JsonObject item && SuperuserSettings.Text( item, "key" ) == key ) anchor = item;
+		if ( anchor is null ) return Refused( "notfound", "That category is no longer available." );
+		var page = SuperuserSettings.Text( anchor, "section" );
+		var group = Category( anchor, page );
+		var modules = new Dictionary<string, List<string>>();
+		var count = 0;
+		foreach ( var node in visible )
+		{
+			if ( node is not JsonObject item || SuperuserSettings.Text( item, "section" ) != page || Category( item, page ) != group ) continue;
+			if ( item["default"] is null ) continue;
+			var value = SuperuserSettings.Text( item, item["value"] is null ? "last" : "value" );
+			if ( value == SuperuserSettings.Text( item, "default" ) || (item["value"] is null && item["last"] is null) ) continue;
+			var name = SuperuserSettings.Text( item, "key" );
+			var definition = state.Settings.Registry.Definition( name );
+			if ( definition is null )
+			{
+				var result = Game( state, host, caller, actor, name, null, "" );
+				if ( result.Outcome == "nochange" ) continue;
+				if ( result.Outcome != "success" ) return Refused( result.Outcome, $"Reset {count} settings. {result.Message}" );
+				count++;
+				continue;
+			}
+			if ( !modules.ContainsKey( definition.Module ) ) modules[definition.Module] = new List<string>();
+			modules[definition.Module].Add( name );
+		}
+		foreach ( var module in modules.Keys )
+		{
+			var keys = modules[module];
+			var ranks = new List<string>();
+			var values = new List<string>();
+			for ( int i = 0; i < keys.Count; i++ ) { ranks.Add( "" ); values.Add( null ); }
+			var change = SuperuserModuleChanges.Setting( module, keys, ranks, values );
+			var failed = state.Commit( SuperuserJournalChange.ModuleState( change ) );
+			if ( failed is not null ) return Refused( failed.Outcome, $"Reset {count} settings. {failed.Message}" );
+			state.Settings.Applied( state, module, keys );
+			count += keys.Count;
+		}
+		return SuperuserCommandResult.Success( $"{group}: reset {count} setting(s) to their defaults." );
+	}
+
+	static string Category( JsonObject item, string page )
+	{
+		var group = SuperuserSettings.Text( item, "group" );
+		return group != "" ? group : page == "settings" ? "Server" : "Settings";
 	}
 
 	static SuperuserCommandResult Change( SuperuserHostState state, SuperuserSettingDefinition definition, string rank, string value )

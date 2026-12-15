@@ -13,13 +13,14 @@ public sealed class SuperuserSettingsSection : SuperuserMenuSection
 
 	Sandbox.UI.Panel _body;
 	Sandbox.UI.Panel _server;
-	SuperuserTextField _search;
+	SuperuserSettingsBar _bar;
+	Sandbox.UI.Panel _scroll;
+	SuperuserPropertyRow _reveal;
 	SuperuserPropertySection _menu;
 	List<SuperuserPropertySection> _groups = new List<SuperuserPropertySection>();
 	List<SuperuserMenuSetting> _shown = new List<SuperuserMenuSetting>();
 	List<SuperuserPropertyRow> _rows = new List<SuperuserPropertyRow>();
 	string _shape = "";
-	string _query = "";
 	int _version = -1;
 
 	public override string Id() => "settings";
@@ -33,17 +34,19 @@ public sealed class SuperuserSettingsSection : SuperuserMenuSection
 	{
 		_body = body;
 		body.AddClass( "settings" );
-		_search = body.AddChild( new SuperuserTextField() );
-		_search.AddClass( "superuser-field" );
-		_search.AddClass( "settings-search" );
-		_search.Placeholder = SuperuserLocale.Text( "Search settings" );
-		_search.MaxLength = 64;
-		var scroll = body.AddChild<Sandbox.UI.Panel>( "settings-scroll" );
-		scroll.CanDragScroll = false;
-		_menu = scroll.AddChild( new SuperuserPropertySection( "Menu", true ) );
+		_bar = body.AddChild( new SuperuserSettingsBar() );
+		_scroll = body.AddChild<Sandbox.UI.Panel>( "superuser-scroll" );
+		_bar.Bind( _scroll );
+		_menu = _scroll.AddChild( new SuperuserPropertySection( "Menu", true ) );
+		_menu.AsCategory( "local", "", true );
 		_menu.SetTip( SuperuserLocale.Text( "Local preferences for this menu." ) );
 		var key = _menu.Add( new SuperuserPropertyRow( SuperuserLocale.Text( "Menu key" ), "key" ) );
-		key.AddControl( new SuperuserMenuKeyField() );
+		var field = new SuperuserMenuKeyField();
+		key.AddControl( field );
+		System.Func<bool> changed = field.IsCustomized;
+		System.Action reset = field.ResetKey;
+		key.ChangedWhen = changed;
+		key.ResetWith = reset;
 		key.SetTip( SuperuserLocale.Text( "Tap to open or close the menu. Function keys are reserved by the game." ) );
 		if ( SuperuserLocale.IsEnabled() ) AddLanguage();
 		System.Action<bool> peek = on => { SuperuserUiMemory.SetFlag( PeekKey, on ); };
@@ -56,7 +59,8 @@ public sealed class SuperuserSettingsSection : SuperuserMenuSection
 			if ( root is not null ) root.SetReduceMotion( on );
 		};
 		AddToggle( SuperuserLocale.Text( "Reduce motion" ), ReduceMotionKey, false, SuperuserLocale.Text( "Use simple fades instead of slide animations." ), calm );
-		_server = scroll.AddChild<Sandbox.UI.Panel>( "settings-server" );
+		_server = _scroll.AddChild<Sandbox.UI.Panel>( "settings-categories" );
+		_bar.Refresh();
 	}
 
 	void AddLanguage()
@@ -92,11 +96,11 @@ public sealed class SuperuserSettingsSection : SuperuserMenuSection
 	public override void Update()
 	{
 		if ( _body is null ) return;
-		var query = (_search.Text ?? "").Trim().ToLowerInvariant();
-		if ( query != _query )
+		if ( _reveal is not null && _reveal.IsValid() && _reveal.Box.Rect.Height > 0f )
 		{
-			_query = query;
-			Filter();
+			_scroll.ScrollIntoView( _reveal.Box.Rect );
+			SuperuserMotion.Glow( _reveal );
+			_reveal = null;
 		}
 		var data = SuperuserMenuSections.Data( _body );
 		var version = data.Version();
@@ -108,7 +112,7 @@ public sealed class SuperuserSettingsSection : SuperuserMenuSection
 		{
 			_shape = shape;
 			BuildServer( settings );
-			Filter();
+			_bar.Refresh();
 			return;
 		}
 		for ( int i = 0; i < _shown.Count; i++ )
@@ -146,25 +150,20 @@ public sealed class SuperuserSettingsSection : SuperuserMenuSection
 		{
 			var setting = settings[i];
 			if ( setting.Section != "settings" ) continue;
-			var group = Group( setting.Group != "" ? setting.Group : "Server" );
+			var group = Group( setting.Group != "" ? setting.Group : "Server", setting.Key );
 			_shown.Add( setting );
 			_rows.Add( SuperuserMenuSettingRow.Make( setting, group ) );
 		}
 	}
 
-	SuperuserPropertySection Group( string title )
+	SuperuserPropertySection Group( string title, string key )
 	{
 		for ( int i = 0; i < _groups.Count; i++ )
 			if ( _groups[i].Title == title ) return _groups[i];
 		var group = _server.AddChild( new SuperuserPropertySection( title, true ) );
+		group.AsCategory( "settings", key, true );
 		_groups.Add( group );
 		return group;
-	}
-
-	void Filter()
-	{
-		_menu.Filter( _query );
-		for ( int i = 0; i < _groups.Count; i++ ) _groups[i].Filter( _query );
 	}
 
 	static SuperuserMenuSettingRow Keeper( SuperuserPropertyRow row )
@@ -179,11 +178,13 @@ public sealed class SuperuserSettingsSection : SuperuserMenuSection
 	public override void Open( string key )
 	{
 		if ( _menu is null || (key ?? "") == "" ) return;
-		_search.Text = "";
+		_bar.Clear();
 		for ( int i = 0; i < _shown.Count; i++ )
 		{
 			if ( _shown[i].Key != key ) continue;
-			SuperuserMotion.Glow( _rows[i] );
+			var group = _rows[i].Parent.Parent as SuperuserPropertySection;
+			if ( group is not null ) group.SetOpen( true );
+			_reveal = _rows[i];
 			return;
 		}
 		var words = key.Replace( "menu.", "" ).Replace( '_', ' ' ).ToLowerInvariant();
@@ -191,16 +192,11 @@ public sealed class SuperuserSettingsSection : SuperuserMenuSection
 		{
 			if ( !_menu.Rows[i].Title.ToLowerInvariant().Contains( words ) ) continue;
 			_menu.SetOpen( true );
-			SuperuserMotion.Glow( _menu.Rows[i] );
+			_reveal = _menu.Rows[i];
 			return;
 		}
 	}
 
 	/// <summary>Escape clears the search first.</summary>
-	public override bool Back()
-	{
-		if ( _search is null || (_search.Text ?? "") == "" ) return false;
-		_search.Text = "";
-		return true;
-	}
+	public override bool Back() => _bar is not null && _bar.Clear();
 }
