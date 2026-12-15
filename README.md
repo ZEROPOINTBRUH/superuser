@@ -2,7 +2,7 @@
 
 <img src="addon/Assets/ui/branding/superuser-mark-readme.svg" alt="Superuser" width="88" align="right">
 
-Superuser is a server administration addon for s&box's [Sandbox](https://sbox.game/facepunch/sandbox) by chomnr. Assign ranks, moderate players, and review staff actions in-game.
+Superuser is a server administration addon for s&box's [Sandbox](https://sbox.game/facepunch/sandbox). Assign ranks, moderate players, and review staff actions in-game.
 
 - [Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3852182886)
 - [Documentation](https://sbox.chomnr.com/superuser/)
