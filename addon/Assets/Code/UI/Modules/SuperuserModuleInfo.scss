@@ -1,0 +1,42 @@
+@import "/Code/UI/Controls/SuperuserPalette.scss";
+
+// Reference rows sit below the interactive category headers, without chevrons or hover states.
+.modules-reference
+{
+	flex-direction: column;
+	flex-shrink: 0;
+	margin-top: $s-4;
+	padding: $s-3 $s-4;
+	gap: $s-3;
+	background-color: $bg-raised;
+
+	.modules-part
+	{
+		flex-direction: row;
+		align-items: flex-start;
+		gap: $s-3;
+	}
+
+	.modules-part > .modules-part-title
+	{
+		width: 20%;
+		max-width: 132px;
+		flex-shrink: 0;
+		margin-bottom: 0;
+		padding-top: $s-1;
+		color: $text;
+		white-space: normal;
+	}
+
+	.modules-values
+	{
+		flex-direction: column;
+		flex-grow: 1;
+		flex-basis: 0;
+		min-width: 0;
+		gap: $s-1;
+	}
+
+	.modules-named-line { min-height: $row; }
+	.modules-key { background-color: $bg-window; }
+}

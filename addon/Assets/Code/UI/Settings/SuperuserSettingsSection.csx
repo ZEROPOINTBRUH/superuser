@@ -37,8 +37,8 @@ public sealed class SuperuserSettingsSection : SuperuserMenuSection
 		_bar = body.AddChild( new SuperuserSettingsBar() );
 		_scroll = body.AddChild<Sandbox.UI.Panel>( "superuser-scroll" );
 		_bar.Bind( _scroll );
-		_menu = _scroll.AddChild( new SuperuserPropertySection( "Menu", true ) );
-		_menu.AsCategory( "local", "", true );
+		_menu = _scroll.AddChild( new SuperuserPropertySection( "Menu", false ) );
+		_menu.AsCategory( "local", "", false );
 		_menu.SetTip( SuperuserLocale.Text( "Local preferences for this menu." ) );
 		var key = _menu.Add( new SuperuserPropertyRow( SuperuserLocale.Text( "Menu key" ), "key" ) );
 		var field = new SuperuserMenuKeyField();
@@ -160,8 +160,8 @@ public sealed class SuperuserSettingsSection : SuperuserMenuSection
 	{
 		for ( int i = 0; i < _groups.Count; i++ )
 			if ( _groups[i].Title == title ) return _groups[i];
-		var group = _server.AddChild( new SuperuserPropertySection( title, true ) );
-		group.AsCategory( "settings", key, true );
+		var group = _server.AddChild( new SuperuserPropertySection( title, false ) );
+		group.AsCategory( "settings", key, false );
 		_groups.Add( group );
 		return group;
 	}

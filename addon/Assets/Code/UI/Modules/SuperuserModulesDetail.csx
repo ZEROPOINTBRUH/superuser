@@ -1,13 +1,12 @@
 /// <summary>
 /// One module's details, in place of the table (Escape or the back arrow returns): its name, version, author and
-/// source, its state in coloured words and its switch, what it does; then, problems first, its errors, the blocks it
+/// source, its state in coloured words and its switch; then, problems first, its errors, the blocks it
 /// adds to its own page (<see cref="SuperuserModulePanel"/>, while it runs), its settings
 /// (from the settings object it exposes, one row each, changed on the host with an Undo), the modules it needs and
 /// that need it, what it added (commands, permissions, menu sections to open), and its documentation.
 /// </summary>
 public sealed class SuperuserModulesDetail : Sandbox.UI.Panel
 {
-	const int CollapseAboveGroups = 3;
 	const int MostSettings = 512;
 	const int MostSections = 16;
 	const int MostPanels = 8;
@@ -18,7 +17,6 @@ public sealed class SuperuserModulesDetail : Sandbox.UI.Panel
 	Sandbox.UI.Label _facts;
 	Sandbox.UI.Panel _sectionActions;
 	Sandbox.UI.Label _state;
-	Sandbox.UI.Label _description;
 	SuperuserToggle _toggle;
 	Sandbox.UI.Panel _scroll;
 	Sandbox.UI.Panel _problems;
@@ -57,13 +55,12 @@ public sealed class SuperuserModulesDetail : Sandbox.UI.Panel
 		_toggle.Changed = flipped;
 		_bar = AddChild( new SuperuserSettingsBar() );
 		_scroll = AddChild<Sandbox.UI.Panel>( "superuser-scroll" );
-		_description = _scroll.AddChild( new Sandbox.UI.Label( "" ) );
-		_description.AddClass( "modules-text" );
-		_problems = _scroll.AddChild<Sandbox.UI.Panel>( "modules-info" );
+		_problems = _scroll.AddChild<Sandbox.UI.Panel>( "modules-info hidden" );
 		_bar.Bind( _scroll );
 		_panelsHolder = _scroll.AddChild<Sandbox.UI.Panel>( "settings-categories" );
 		_settingsHolder = _scroll.AddChild<Sandbox.UI.Panel>( "settings-categories" );
-		_info = _scroll.AddChild<Sandbox.UI.Panel>( "modules-info" );
+		_info = _scroll.AddChild<Sandbox.UI.Panel>( "modules-reference hidden" );
+		_info.StyleSheet.Load( "/Code/UI/Modules/SuperuserModuleInfo.scss" );
 	}
 
 	/// <summary>Opens module <paramref name="id"/>: its details are asked from the host (shown at the next <see cref="Pulse"/>).</summary>
@@ -78,7 +75,8 @@ public sealed class SuperuserModulesDetail : Sandbox.UI.Panel
 		var summary = SuperuserModulesRules.Find( data, id );
 		_title.Text = summary is null ? id : summary.Title;
 		_facts.Text = SuperuserLocale.Text( "Loading..." );
-		_description.Text = "";
+		_problems.AddClass( "hidden" );
+		_info.AddClass( "hidden" );
 		_sectionActions.DeleteChildren( true );
 		_problems.DeleteChildren( true );
 		_info.DeleteChildren( true );
@@ -116,7 +114,6 @@ public sealed class SuperuserModulesDetail : Sandbox.UI.Panel
 	{
 		_title.Text = module.Title != "" ? module.Title : module.Id;
 		_facts.Text = SuperuserLocale.Format( "Version {0}, by {1} ({2})", module.Version, module.Author, SuperuserLocale.Text( module.Source == "workshop" ? "Workshop" : "Bundled" ) );
-		_description.Text = SuperuserLocale.Text( module.Description );
 		_state.Text = SuperuserModulesRules.StateWords( module );
 		var tone = SuperuserModulesRules.Tone( module );
 		if ( _tone != "" ) _state.RemoveClass( _tone );
@@ -128,10 +125,12 @@ public sealed class SuperuserModulesDetail : Sandbox.UI.Panel
 		_problems.DeleteChildren( true );
 		_info.DeleteChildren( true );
 		Problems( module );
+		_problems.SetClass( "hidden", _problems.ChildrenCount == 0 );
 		ShowPanels( module );
 		SuperuserModulesParts.Needs( _info, data, module );
 		SuperuserModulesParts.Added( _info, this, module );
 		SuperuserModulesParts.Docs( _info, this, module );
+		_info.SetClass( "hidden", _info.ChildrenCount == 0 );
 	}
 
 	void ShowSectionActions( SuperuserMenuModule module )
@@ -261,43 +260,25 @@ public sealed class SuperuserModulesDetail : Sandbox.UI.Panel
 		_groups.Clear();
 		_settingRows.Clear();
 		_settingKeys.Clear();
-		var matching = Collect( settings, id );
-		var collapseRest = CountGroups( matching ) > CollapseAboveGroups;
-		for ( int i = 0; i < matching.Count && i < MostSettings; i++ )
+		for ( int i = 0; i < settings.Count && i < MostSettings; i++ )
 		{
-			var title = matching[i].Group != "" ? matching[i].Group : "Settings";
-			var group = Group( title, collapseRest, matching[i].Key );
-			var keeper = Keeper( SuperuserMenuSettingRow.Make( matching[i], group ) );
+			var setting = settings[i];
+			if ( setting.Section != id ) continue;
+			var group = Group( setting.Group != "" ? setting.Group : "Settings", setting.Key );
+			var keeper = Keeper( SuperuserMenuSettingRow.Make( setting, group ) );
 			if ( keeper is null ) continue;
 			_settingRows.Add( keeper );
-			_settingKeys.Add( matching[i].Key );
+			_settingKeys.Add( setting.Key );
 		}
 		_bar.Refresh();
 	}
 
-	static List<SuperuserMenuSetting> Collect( List<SuperuserMenuSetting> settings, string id )
-	{
-		var matching = new List<SuperuserMenuSetting>();
-		for ( int i = 0; i < settings.Count && i < MostSettings; i++ )
-			if ( settings[i].Section == id ) matching.Add( settings[i] );
-		return matching;
-	}
-
-	static int CountGroups( List<SuperuserMenuSetting> matching )
-	{
-		var seen = new HashSet<string>();
-		for ( int i = 0; i < matching.Count && i < MostSettings; i++ )
-			seen.Add( matching[i].Group != "" ? matching[i].Group : "Settings" );
-		return seen.Count;
-	}
-
-	SuperuserPropertySection Group( string title, bool collapseRest, string key )
+	SuperuserPropertySection Group( string title, string key )
 	{
 		for ( int i = 0; i < _groups.Count; i++ )
 			if ( _groups[i].Title == title ) return _groups[i];
-		var open = !collapseRest || _groups.Count == 0;
-		var group = _settingsHolder.AddChild( new SuperuserPropertySection( title, open ) );
-		group.AsCategory( _module, key, open );
+		var group = _settingsHolder.AddChild( new SuperuserPropertySection( title, false ) );
+		group.AsCategory( _module, key, false );
 		_groups.Add( group );
 		return group;
 	}

@@ -1,12 +1,12 @@
 /// <summary>The titled parts of a module's details: what it needs and what needs it, what it added, and its documentation.</summary>
 public static class SuperuserModulesParts
 {
-	/// <summary>A part under <paramref name="parent"/>: its title in mono capitals, its lines after.</summary>
+	/// <summary>Reference rows put their content beside the title; problems stack beneath it.</summary>
 	public static Sandbox.UI.Panel Part( Sandbox.UI.Panel parent, string title )
 	{
 		var part = parent.AddChild<Sandbox.UI.Panel>( "modules-part" );
 		part.AddChild( new Sandbox.UI.Label( title ) ).AddClass( "modules-part-title" );
-		return part;
+		return parent.HasClass( "modules-reference" ) ? part.AddChild<Sandbox.UI.Panel>( "modules-values" ) : part;
 	}
 
 	/// <summary>A line of text in a part, in a tone ("" plain, ok, error, muted).</summary>
