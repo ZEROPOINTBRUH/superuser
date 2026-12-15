@@ -99,14 +99,12 @@
 	color: $text;
 }
 
-.modules-facts, .modules-text
+.modules-facts
 {
 	font-family: $font-body;
 	font-size: $fs-body;
 	color: $text-2;
 }
-
-.modules-text { color: $text; flex-shrink: 0; }
 
 .modules-state-words, .modules-line
 {

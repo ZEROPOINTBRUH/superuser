@@ -23,7 +23,7 @@ public sealed class SuperuserSTimePanel : SuperuserModulePanel
 	{
 		_body = body;
 		_query.List = SuperuserSTimeModule.TopList;
-		var section = body.AddChild( new SuperuserPropertySection( "Top players", true ) );
+		var section = body.AddChild( new SuperuserPropertySection( "Top players", false ) );
 		section.SetTip( "Everyone who has played here, most playtime first. The time of a player online includes their session." );
 		_table = section.Content.AddChild( new SuperuserTable() );
 		_table.AddColumn( "#", 44f, false, true );

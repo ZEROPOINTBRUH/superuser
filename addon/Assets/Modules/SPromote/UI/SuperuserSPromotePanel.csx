@@ -27,7 +27,7 @@ public sealed class SuperuserSPromotePanel : SuperuserModulePanel
 		_body = body;
 		_rulesQuery.List = SuperuserSPromoteModule.RulesList;
 		_ranksQuery.List = SuperuserSPromoteModule.RanksList;
-		_section = body.AddChild( new SuperuserPropertySection( "Rules", true ) );
+		_section = body.AddChild( new SuperuserPropertySection( "Rules", false ) );
 		_section.SetTip( "A player gets a rule's rank once their total playtime reaches its time, if that rank is above theirs. Nobody is ever moved down." );
 		_empty = _section.Content.AddChild( new Sandbox.UI.Label( "No rules yet: add one below." ) );
 		_empty.AddClass( "row-hint" );
