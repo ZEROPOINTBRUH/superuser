@@ -1,18 +1,17 @@
 # Editor files
-.vs/*
-.vscode/*
+.vs/
+.vscode/
 *.csproj
 obj
 bin
-Properties/*
-code/Properties/*
+Properties/
 *launchSettings.json
 *.sln
 *.slnx
 *idea
 
 # Asset files
-.sbox/*
+.sbox/
 *.generated.*
 *.*_c
 !*.shader_c
@@ -27,8 +26,6 @@ CLAUDE.md
 DEVLOG.md
 .claude/
 
-# The tests runner (Tools/ is plain .NET, outside what s&box compiles)
-!Tools/**/*.csproj
-Tools/*/bin/
-Tools/*/obj/
+# The addon's test and compile tools are plain .NET projects.
+!addon/Tools/**/*.csproj
 docs-dev/
