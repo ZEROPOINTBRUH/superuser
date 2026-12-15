@@ -35,7 +35,7 @@ public sealed class SuperuserSettingsSection : SuperuserMenuSection
 		_body = body;
 		body.AddClass( "settings" );
 		_bar = body.AddChild( new SuperuserSettingsBar() );
-		_scroll = body.AddChild<Sandbox.UI.Panel>( "settings-scroll superuser-scroll" );
+		_scroll = body.AddChild<Sandbox.UI.Panel>( "superuser-scroll" );
 		_bar.Bind( _scroll );
 		_menu = _scroll.AddChild( new SuperuserPropertySection( "Menu", true ) );
 		_menu.AsCategory( "local", "", true );
@@ -59,7 +59,7 @@ public sealed class SuperuserSettingsSection : SuperuserMenuSection
 			if ( root is not null ) root.SetReduceMotion( on );
 		};
 		AddToggle( SuperuserLocale.Text( "Reduce motion" ), ReduceMotionKey, false, SuperuserLocale.Text( "Use simple fades instead of slide animations." ), calm );
-		_server = _scroll.AddChild<Sandbox.UI.Panel>( "settings-server" );
+		_server = _scroll.AddChild<Sandbox.UI.Panel>( "settings-categories" );
 		_bar.Refresh();
 	}
 

@@ -119,18 +119,7 @@
 	&.muted { color: $text-2; }
 }
 
-.modules-scroll
-{
-	flex-direction: column;
-	flex-grow: 1;
-	min-height: 0;
-	gap: $s-1;
-	// Room for the 3px scrollbar, which sits over the right padding
-	padding-right: $s-2;
-}
-
 .modules-info { flex-direction: column; flex-shrink: 0; gap: $s-3; }
-.modules-settings { flex-direction: column; flex-shrink: 0; gap: $s-1; }
 
 .modules-part
 {

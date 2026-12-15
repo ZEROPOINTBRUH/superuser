@@ -26,6 +26,8 @@ public sealed class SuperuserSettingsBar : Sandbox.UI.Panel
 
 	public void Bind( Sandbox.UI.Panel scroll )
 	{
+		// Load on the shared parent so the fixed bar and its scrolling sibling get the same rules.
+		Parent.StyleSheet.Load( "/Code/UI/Settings/SuperuserSettings.scss" );
 		_scroll = scroll;
 		_scroll.CanDragScroll = false;
 		_scroll.AddClass( "settings-groups" );

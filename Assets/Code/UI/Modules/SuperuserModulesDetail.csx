@@ -56,14 +56,13 @@ public sealed class SuperuserModulesDetail : Sandbox.UI.Panel
 		System.Action<bool> flipped = on => { _section.Switched( _module, on ); };
 		_toggle.Changed = flipped;
 		_bar = AddChild( new SuperuserSettingsBar() );
-		_scroll = AddChild<Sandbox.UI.Panel>( "modules-scroll" );
-		_scroll.AddClass( "superuser-scroll" );
+		_scroll = AddChild<Sandbox.UI.Panel>( "superuser-scroll" );
 		_description = _scroll.AddChild( new Sandbox.UI.Label( "" ) );
 		_description.AddClass( "modules-text" );
 		_problems = _scroll.AddChild<Sandbox.UI.Panel>( "modules-info" );
 		_bar.Bind( _scroll );
-		_panelsHolder = _scroll.AddChild<Sandbox.UI.Panel>( "modules-settings" );
-		_settingsHolder = _scroll.AddChild<Sandbox.UI.Panel>( "modules-settings" );
+		_panelsHolder = _scroll.AddChild<Sandbox.UI.Panel>( "settings-categories" );
+		_settingsHolder = _scroll.AddChild<Sandbox.UI.Panel>( "settings-categories" );
 		_info = _scroll.AddChild<Sandbox.UI.Panel>( "modules-info" );
 	}
 
