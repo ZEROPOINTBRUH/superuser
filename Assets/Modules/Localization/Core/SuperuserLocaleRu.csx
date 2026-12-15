@@ -217,6 +217,9 @@ public static class SuperuserLocaleRu
 		d["Reduce motion"] = "Уменьшить анимации";
 		d["Fades instead of movement; no glows or counting."] = "Плавное появление вместо смещений; без подсветки и перелистывания чисел.";
 		d["Search settings"] = "Поиск настроек";
+		d["Expand all"] = "Развернуть всё";
+		d["Collapse all"] = "Свернуть всё";
+		d["Reset all changed settings in this category, including those hidden by search?"] = "Сбросить все изменённые настройки этой категории, включая скрытые поиском?";
 		d["Language"] = "Язык";
 		d["Default language"] = "Язык по умолчанию";
 		d["Menu language for admins who have not picked their own."] = "Язык меню для администраторов, не выбравших свой.";

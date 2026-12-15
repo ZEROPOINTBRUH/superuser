@@ -217,6 +217,9 @@ public static class SuperuserLocaleDe
 		d["Reduce motion"] = "Bewegungen reduzieren";
 		d["Fades instead of movement; no glows or counting."] = "Einblenden statt Bewegungen; kein Leuchten oder Hochzählen.";
 		d["Search settings"] = "Einstellungen suchen";
+		d["Expand all"] = "Alle ausklappen";
+		d["Collapse all"] = "Alle einklappen";
+		d["Reset all changed settings in this category, including those hidden by search?"] = "Alle geänderten Einstellungen dieser Kategorie zurücksetzen, auch die durch die Suche ausgeblendeten?";
 		d["Language"] = "Sprache";
 		d["Default language"] = "Standardsprache";
 		d["Menu language for admins who have not picked their own."] = "Menüsprache für Admins ohne eigene Sprachwahl.";

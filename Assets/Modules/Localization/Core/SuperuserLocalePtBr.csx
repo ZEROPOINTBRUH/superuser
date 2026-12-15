@@ -217,6 +217,9 @@ public static class SuperuserLocalePtBr
 		d["Reduce motion"] = "Reduzir animações";
 		d["Fades instead of movement; no glows or counting."] = "Transições suaves sem deslocamento, brilho ou contagem animada.";
 		d["Search settings"] = "Buscar configurações";
+		d["Expand all"] = "Expandir tudo";
+		d["Collapse all"] = "Recolher tudo";
+		d["Reset all changed settings in this category, including those hidden by search?"] = "Redefinir todas as configurações alteradas nesta categoria, inclusive as ocultas pela busca?";
 		d["Language"] = "Idioma";
 		d["Default language"] = "Idioma padrão";
 		d["Menu language for admins who have not picked their own."] = "Idioma do menu para administradores que não escolheram o próprio.";

@@ -19,7 +19,7 @@ public sealed class SuperuserSlider : Sandbox.UI.Panel
 	SuperuserLiveNumber _number;
 	Sandbox.UI.TextEntry _typing;
 	bool _dragging;
-	float _dragValue;
+	float _grabOffset;
 	float _last;
 	bool _vertical;
 	int _shownUnits = int.MinValue;
@@ -51,9 +51,6 @@ public sealed class SuperuserSlider : Sandbox.UI.Panel
 	public float Value { get; private set; }
 	/// <summary>Whether the user is dragging the handle right now.</summary>
 	public bool IsDragging => _dragging;
-
-	// Claims pointer drags so scrollable ancestors never drag-scroll while the slider is dragged
-	public override bool WantsDrag => true;
 
 	/// <summary>Called with the new value on every change you make.</summary>
 	public System.Action<float> Changed { get; set; }
@@ -161,6 +158,7 @@ public sealed class SuperuserSlider : Sandbox.UI.Panel
 	public override void Tick()
 	{
 		base.Tick();
+		if ( _dragging ) DragToPointer( Input.Keyboard.Down( "shift" ) || Input.Keyboard.Down( "lshift" ) || Input.Keyboard.Down( "rshift" ) );
 		// Decimals, Unit or DisplayScale set after the last Set (cheap compares; nothing made unless they changed)
 		if ( Math.Clamp( Decimals, 0, 3 ) != _shownDecimals || DisplayScale != _shownScale || (Unit ?? "") != _shownUnit ) ShowNumber( true );
 	}
@@ -177,42 +175,46 @@ public sealed class SuperuserSlider : Sandbox.UI.Panel
 			return;
 		}
 
+		e.StopPropagation();
+		Focus();
 		_dragging = true;
 		AddClass( "dragging" );
 		SetClass( "fine", e.HasShift );
-		// Panel.ScreenMousePosition compiles but is unavailable to scripts at run time: the drag measures with
-		// Mouse.Position, the press with the track's own MousePosition
-		_last = _vertical ? Mouse.Position.y : Mouse.Position.x;
-
-		if ( !_knob.HasHovered ) Set( ValueAtMouse(), true );
-		_dragValue = Value;
+		_last = PointerShare();
+		var length = _vertical ? _track.Box.Rect.Height : _track.Box.Rect.Width;
+		var handle = _vertical ? _knob.Box.Rect.Height : _knob.Box.Rect.Width;
+		var onKnob = MathF.Abs( Share( Value ) - _last ) * length <= handle * 0.5f;
+		_grabOffset = onKnob ? Share( Value ) - _last : 0f;
+		if ( !onKnob ) Set( Min + _last * (Max - Min), true );
 	}
 
-	// The engine keeps sending the pressed panel the mouse's moves, wherever the mouse goes
-	protected override void OnMouseMove( Sandbox.UI.MousePanelEvent e )
+	// A press isn't a drag-and-drop operation. Sample the track even when the pointer has left
+	// the row and hover moves have stopped. Both the press and every move use the same surface.
+	float PointerShare()
 	{
-		base.OnMouseMove( e );
-		if ( !_dragging ) return;
+		var rect = _track.Box.Rect;
+		var length = _vertical ? rect.Height : rect.Width;
+		if ( length <= 0f ) return Share( Value );
+		var at = _track.MousePosition;
+		return _vertical ? 1f - at.y / length : at.x / length;
+	}
 
-		var length = _vertical ? _track.Box.Rect.Height : _track.Box.Rect.Width;
-		if ( length <= 0f ) return;
-
-		var at = _vertical ? Mouse.Position.y : Mouse.Position.x;
-		var scale = e.HasShift ? FineScale : 1f;
-		SetClass( "fine", e.HasShift );
-
-		// Upright, moving up is more
-		var moved = _vertical ? _last - at : at - _last;
-		_dragValue = (_dragValue + moved / length * (Max - Min) * scale).Clamp( Min, Max );
+	void DragToPointer( bool fine )
+	{
+		var at = PointerShare();
+		if ( at == _last ) return;
+		if ( fine ) _grabOffset += (_last - at) * (1f - FineScale);
 		_last = at;
-		Set( _dragValue, true );
+		SetClass( "fine", fine );
+		var value = Min + (at + _grabOffset).Clamp( 0f, 1f ) * (Max - Min);
+		if ( value != Value ) Set( value, true );
 	}
 
 	protected override void OnMouseUp( Sandbox.UI.MousePanelEvent e )
 	{
 		base.OnMouseUp( e );
-		if ( e.MouseButton != MouseButtons.Left ) return;
-
+		if ( !_dragging || e.MouseButton != MouseButtons.Left ) return;
+		DragToPointer( e.HasShift );
 		_dragging = false;
 		RemoveClass( "dragging" );
 		RemoveClass( "fine" );
@@ -292,14 +294,5 @@ public sealed class SuperuserSlider : Sandbox.UI.Panel
 		if ( digits == 0 ) return float.NaN;
 		var value = (float)(whole + fraction);
 		return negative ? -value : value;
-	}
-
-	float ValueAtMouse()
-	{
-		var length = _vertical ? _track.Box.Rect.Height : _track.Box.Rect.Width;
-		if ( length <= 0f ) return Value;
-
-		var along = _vertical ? 1f - _track.MousePosition.y / length : _track.MousePosition.x / length;
-		return Min + along.Clamp( 0f, 1f ) * (Max - Min);
 	}
 }

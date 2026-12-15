@@ -8,6 +8,7 @@ public sealed class SuperuserMenuKeyField : Sandbox.UI.TextEntry
 	const string Waiting = "Press a key";
 
 	bool _waiting;
+	bool _customized;
 	string _shown = "";
 
 	public SuperuserMenuKeyField()
@@ -16,6 +17,15 @@ public sealed class SuperuserMenuKeyField : Sandbox.UI.TextEntry
 		AddClass( "menu-key-field" );
 		TooltipClass = "superuser-tooltip";
 		Tooltip = SuperuserLocale.Text( "Click, then press a key. Escape cancels." );
+		ShowKey();
+	}
+
+	public bool IsCustomized() => _customized;
+
+	public void ResetKey()
+	{
+		var refused = SuperuserMenuKey.Set( SuperuserMenuKey.Default );
+		if ( refused != "" ) SuperuserToasts.Show( this, refused, "warn", "", null );
 		ShowKey();
 	}
 
@@ -30,7 +40,9 @@ public sealed class SuperuserMenuKeyField : Sandbox.UI.TextEntry
 
 	void ShowKey()
 	{
-		var text = _waiting ? SuperuserLocale.Text( Waiting ) : SuperuserMenuKey.Label( SuperuserMenuKey.Key() );
+		var key = SuperuserMenuKey.Key();
+		_customized = key != SuperuserMenuKey.Default;
+		var text = _waiting ? SuperuserLocale.Text( Waiting ) : SuperuserMenuKey.Label( key );
 		if ( text == _shown ) return;
 		_shown = text;
 		Text = text;

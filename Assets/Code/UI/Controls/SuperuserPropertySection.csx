@@ -13,6 +13,9 @@ public sealed class SuperuserPropertySection : Sandbox.UI.Panel
 	SuperuserIconButton _reset;
 	string _searchText;
 	int _shownCount = -1;
+	string _scope = "";
+	string _categoryKey = "";
+	public bool IsCategory => _scope != "";
 
 	public string Title { get; private set; }
 
@@ -41,7 +44,7 @@ public sealed class SuperuserPropertySection : Sandbox.UI.Panel
 		var header = _header;
 		SuperuserIcons.Add( header, "chevron-right" ).AddClass( "section-chevron" );
 		header.AddChild( new Sandbox.UI.Label( display ) ).AddClass( "section-title" );
-		System.Action reset = ResetAll;
+		System.Action reset = AskReset;
 		_reset = header.AddChild( new SuperuserIconButton( "reset", SuperuserLocale.Format( "Reset {0}", display, null, null ), "", reset ) );
 		_reset.AddClass( "section-reset" );
 		_count = header.AddChild( new Sandbox.UI.Label( "" ) );
@@ -50,10 +53,7 @@ public sealed class SuperuserPropertySection : Sandbox.UI.Panel
 
 		System.Action toggle = () =>
 		{
-			SetOpen( !IsOpen );
-			SuperuserUiMemory.SetFlag( MemoryKey(), IsOpen );
-			var toggled = Toggled;
-			if ( toggled is not null ) toggled( this );
+			if ( !HasClass( "searching" ) ) RememberOpen( !IsOpen );
 		};
 		header.AddEventListener( "onclick", toggle );
 		System.Action hover = () => { if ( Hovered is not null ) Hovered( this ); };
@@ -72,7 +72,52 @@ public sealed class SuperuserPropertySection : Sandbox.UI.Panel
 		_header.TooltipClass = "superuser-tooltip";
 	}
 
-	string MemoryKey() => "open/" + Title;
+	string MemoryKey() => "open/" + _scope + Title;
+
+	public void AsCategory( string page, string key, bool open )
+	{
+		_scope = page + "/";
+		_categoryKey = key;
+		SetOpen( SuperuserUiMemory.GetFlag( MemoryKey(), open ) );
+	}
+
+	public void RememberOpen( bool open )
+	{
+		if ( open == IsOpen ) return;
+		SetOpen( open );
+		SuperuserUiMemory.SetFlag( MemoryKey(), open );
+		var toggled = Toggled;
+		if ( toggled is not null ) toggled( this );
+	}
+
+	void AskReset()
+	{
+		if ( !IsCategory )
+		{
+			ResetAll();
+			return;
+		}
+		System.Action yes = () =>
+		{
+			if ( !IsValid ) return;
+			if ( _categoryKey == "" ) ResetAll();
+			else ResetSettings();
+		};
+		var title = SuperuserLocale.Format( "Reset {0}", SuperuserLocale.Text( Title ), null, null );
+		SuperuserModal.Confirm( this, title + "?", SuperuserLocale.Text( "Reset all changed settings in this category, including those hidden by search?" ), SuperuserLocale.Text( "Reset" ), yes );
+	}
+
+	void ResetSettings()
+	{
+		var id = SuperuserMenuSections.Change( this, "reset " + SuperuserMenuLines.Clean( _categoryKey ) + " --category", "", "" );
+		// Discard any unsettled slider edit too, or it would overwrite the reset a moment later.
+		foreach ( var row in Rows )
+		{
+			if ( !row.IsChanged ) continue;
+			foreach ( var child in row.Children )
+				if ( child is SuperuserMenuSettingRow keeper ) keeper.FollowReset( id );
+		}
+	}
 
 	public SuperuserPropertyRow Add( SuperuserPropertyRow row )
 	{
@@ -88,7 +133,7 @@ public sealed class SuperuserPropertySection : Sandbox.UI.Panel
 		foreach ( var row in rows )
 		{
 			if ( !IsValid ) return;
-			if ( row.IsValid() ) row.Reset();
+			if ( row.IsValid() && (!IsCategory || row.IsChanged) ) row.Reset();
 		}
 	}
 
@@ -108,8 +153,10 @@ public sealed class SuperuserPropertySection : Sandbox.UI.Panel
 		}
 
 		SetClass( "searching", query != "" );
-		SetClass( "hidden", shown == 0 && Rows.Count > 0 );
-		return shown;
+		SetClass( "hidden", shown == 0 && (Rows.Count > 0 || !all) );
+		_shownCount = Rows.Count;
+		_count.Text = shown == 0 ? "" : shown.ToString();
+		return Rows.Count == 0 && all ? 1 : shown;
 	}
 
 	public override void Tick()
@@ -123,7 +170,13 @@ public sealed class SuperuserPropertySection : Sandbox.UI.Panel
 
 		// An indexed loop: a foreach over a list boxes its enumerator in a script, every frame
 		var changed = false;
-		for ( int i = 0; i < Rows.Count && !changed; i++ ) changed = Rows[i].IsChanged;
+		for ( int i = 0; i < Rows.Count && i < 512; i++ )
+		{
+			var off = Rows[i].IsChanged;
+			if ( IsCategory ) Rows[i].ShowReset( off );
+			changed = changed || off;
+			if ( changed && !IsCategory ) break;
+		}
 		_reset.SetClass( "shown", changed );
 	}
 }

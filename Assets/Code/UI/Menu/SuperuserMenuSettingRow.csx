@@ -48,6 +48,8 @@ public sealed class SuperuserMenuSettingRow : Sandbox.UI.Panel
 		else if ( kind == "choice" ) MakeDropdown();
 		else if ( kind == "list" ) MakeList();
 		else MakeField();
+		System.Action reset = ResetSetting;
+		_row.ResetWith = reset;
 	}
 
 	void MakeToggle()
@@ -64,12 +66,16 @@ public sealed class SuperuserMenuSettingRow : Sandbox.UI.Panel
 		var slider = _row.AddSlider();
 		slider.Min = _setting.Min;
 		slider.Max = _setting.Max;
-		var whole = IsWhole( _setting.Min ) && IsWhole( _setting.Max ) && IsWhole( Number( _setting.Value ) );
-		slider.Decimals = whole ? 0 : 2;
-		slider.Step = whole ? 1f : 0f;
+		slider.Step = _setting.Step;
+		slider.Decimals = _setting.Step > 0f && _setting.Step < 0.01f ? 3 : 2;
 		slider.Default = Number( _setting.Default );
 		slider.Set( Number( _setting.Value ), false );
-		System.Action<float> changed = value => { Want( Text( value, whole ), false ); };
+		System.Action<float> changed = value =>
+		{
+			var places = slider.Decimals == 3 ? 1000.0 : 100.0;
+			var rounded = Math.Round( value * places ) / places;
+			Want( SuperuserArgumentParser.Format( Math.Clamp( rounded, (double)slider.Min, (double)slider.Max ) ), false );
+		};
 		slider.Changed = changed;
 	}
 
@@ -95,8 +101,6 @@ public sealed class SuperuserMenuSettingRow : Sandbox.UI.Panel
 		_stepper.Changed = changed;
 		System.Func<bool> off = () => _stepper.Value != _stepper.Default;
 		_row.ChangedWhen = off;
-		System.Action reset = () => { _stepper.Set( _stepper.Default, true ); };
-		_row.ResetWith = reset;
 	}
 
 	void MakeList()
@@ -109,8 +113,6 @@ public sealed class SuperuserMenuSettingRow : Sandbox.UI.Panel
 		_list.Changed = changed;
 		System.Func<bool> off = () => _list.Value != _list.Default;
 		_row.ChangedWhen = off;
-		System.Action reset = () => { _list.Set( _list.Default, true ); };
-		_row.ResetWith = reset;
 	}
 
 	void MakeField()
@@ -127,6 +129,28 @@ public sealed class SuperuserMenuSettingRow : Sandbox.UI.Panel
 			return true;
 		};
 		_field.Keys = keys;
+		System.Func<bool> off = () => _setting.HasDefault && _waiting != _setting.Default;
+		_row.ChangedWhen = off;
+	}
+
+	void ResetSetting()
+	{
+		if ( !_setting.HasDefault || !_row.IsChanged ) return;
+		if ( _request == 0 && _hostValue == _setting.Default )
+		{
+			Apply( _hostValue );
+			return;
+		}
+		var id = SuperuserMenuSections.Change( this, "reset " + SuperuserMenuLines.Clean( _setting.Key ), "", "" );
+		FollowReset( id );
+	}
+
+	public void FollowReset( int id )
+	{
+		if ( id == 0 || !_setting.HasDefault ) return;
+		_request = id;
+		_hostUpdated = false;
+		Apply( _setting.Default );
 	}
 
 	// A new value from the admin: sent now, or once a slider settles
@@ -209,11 +233,7 @@ public sealed class SuperuserMenuSettingRow : Sandbox.UI.Panel
 
 	static bool IsTrue( string value ) => value == "true" || value == "1" || value == "True";
 
-	static string Label( string value ) => value == "true" ? "on" : value == "false" ? "off" : value;
-
 	static long Whole( float value ) => (long)MathF.Round( value );
-
-	static bool IsWhole( float value ) => MathF.Abs( value - MathF.Round( value ) ) < 0.0001f;
 
 	// Numbers travel as text written with a point; parsed by hand (CultureInfo is out of reach)
 	static float Number( string text )
@@ -239,14 +259,5 @@ public sealed class SuperuserMenuSettingRow : Sandbox.UI.Panel
 		}
 		var value = (float)(whole + fraction);
 		return negative ? -value : value;
-	}
-
-	static string Text( float value, bool whole )
-	{
-		if ( whole ) return ((int)MathF.Round( value )).ToString();
-		var hundredths = (int)MathF.Round( MathF.Abs( value ) * 100f );
-		var sign = value < 0f && hundredths != 0 ? "-" : "";
-		var cents = hundredths % 100;
-		return sign + (hundredths / 100) + "." + (cents < 10 ? "0" : "") + cents;
 	}
 }

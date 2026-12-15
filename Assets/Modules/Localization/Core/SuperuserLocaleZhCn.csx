@@ -217,6 +217,9 @@ public static class SuperuserLocaleZhCn
 		d["Reduce motion"] = "减弱动态效果";
 		d["Fades instead of movement; no glows or counting."] = "用淡入淡出代替位移，关闭高亮闪烁和数字滚动。";
 		d["Search settings"] = "搜索设置";
+		d["Expand all"] = "全部展开";
+		d["Collapse all"] = "全部折叠";
+		d["Reset all changed settings in this category, including those hidden by search?"] = "重置此类别中所有已更改的设置，包括搜索时隐藏的设置吗？";
 		d["Language"] = "语言";
 		d["Default language"] = "默认语言";
 		d["Menu language for admins who have not picked their own."] = "未自行选择语言的管理员所使用的默认菜单语言。";

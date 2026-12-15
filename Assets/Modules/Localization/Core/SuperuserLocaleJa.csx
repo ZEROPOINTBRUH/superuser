@@ -217,6 +217,9 @@ public static class SuperuserLocaleJa
 		d["Reduce motion"] = "アニメーションを抑える";
 		d["Fades instead of movement; no glows or counting."] = "スライド移動の代わりにフェードを使い、発光や数値アニメーションを省きます。";
 		d["Search settings"] = "設定を検索";
+		d["Expand all"] = "すべて展開";
+		d["Collapse all"] = "すべて折りたたむ";
+		d["Reset all changed settings in this category, including those hidden by search?"] = "検索で非表示の項目も含め、このカテゴリで変更した設定をすべてリセットしますか？";
 		d["Language"] = "言語";
 		d["Default language"] = "デフォルト言語";
 		d["Menu language for admins who have not picked their own."] = "個別に言語を選んでいない管理者に使うメニュー言語。";

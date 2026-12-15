@@ -200,9 +200,10 @@ public static class SuperuserCommands
 				.Argument( SuperuserArgumentDescriptor.Text( "key", "The setting's key." ) )
 				.Argument( SuperuserArgumentDescriptor.Text( "value", "The new value (quote text with spaces)." ) )
 				.Argument( RankFlag() ).Argument( Rank() ),
-			new SuperuserCommandDescriptor( "reset", SuperuserPermissions.SettingsEdit, "Put a setting back to its default, or drop one rank's own value.", SuperuserExecutionPolicy.ChangesState )
+			new SuperuserCommandDescriptor( "reset", SuperuserPermissions.SettingsEdit, "Restore a setting, its category, or one rank's override.", SuperuserExecutionPolicy.ChangesState )
 				.Argument( SuperuserArgumentDescriptor.Text( "key", "The setting's key." ) )
-				.Argument( RankFlag() ).Argument( Rank() ),
+				.Argument( SuperuserArgumentDescriptor.Choice( "for", "--rank for one rank, or --category for this setting's category.",
+					new List<string> { SuperuserSettingActions.RankFlag, SuperuserSettingActions.CategoryFlag } ).Optional() ).Argument( Rank() ),
 		};
 	}
 

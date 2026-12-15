@@ -324,19 +324,77 @@
 // Settings
 .setting-field { flex-grow: 1; min-width: 160px; }
 
+.settings-bar
+{
+	flex-direction: row;
+	flex-shrink: 0;
+	align-items: center;
+	padding: $s-2 0;
+	gap: $s-1;
+
+	.superuser-search-field
+	{
+		flex-grow: 1;
+		flex-basis: 0;
+		min-width: 0;
+		&:focus-within { outline: none; background-color: $bg-well-hover; }
+	}
+
+	&.hidden, .hidden { display: none; }
+}
+
+.settings-empty
+{
+	flex-shrink: 0;
+	padding: $s-3;
+	font-family: $font-body;
+	font-size: $fs-body;
+	color: $text-2;
+	&.hidden { display: none; }
+}
+
 .settings-server
 {
 	flex-direction: column;
 	flex-shrink: 0;
-	gap: $s-4;
+	gap: $s-1;
 }
+
 .settings-scroll
 {
 	flex-direction: column;
 	flex-grow: 1;
 	min-height: 0;
-	overflow-y: scroll;
-	gap: $s-4;
+	padding-right: $s-2;
+	gap: $s-1;
+}
+
+.settings-groups .superuser-section
+{
+	margin-bottom: 0;
+
+	.section-header
+	{
+		background-color: $bg-well;
+		padding: 0 $s-2;
+		&:hover { background-color: $bg-well-hover; }
+	}
+
+	&.searching .section-header { cursor: default; }
+	&.searching .section-chevron { transform: rotate(90deg); }
+	.section-count { text-align: right; min-width: 20px; }
+	.section-rows { padding: 2px 0; gap: 2px; }
+
+	.section-rows > .superuser-row
+	{
+		position: relative;
+		padding: 0 44px 0 28px;
+		.row-label { width: 40%; max-width: 320px; }
+		> .superuser-toggle { margin-left: 0; }
+		.row-reset { position: absolute; right: 4px; top: 0; opacity: 0.6; }
+		&:hover .row-reset { opacity: 1; }
+		> .superuser-slider, > .superuser-dropdown, > .setting-keeper, > .menu-key-field { max-width: 440px; }
+	}
 }
 
 // Home: problems and activity on the left, the server at a glance on the right

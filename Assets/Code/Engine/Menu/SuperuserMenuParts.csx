@@ -20,7 +20,7 @@ public static class SuperuserMenuParts
 	}
 
 	// Settings a staff member may change, sent whole (the Settings section searches and groups them itself)
-	const int MostSettings = 512;
+	public const int MostSettings = 512;
 
 	/// <summary>The parts that changed for <paramref name="subscriber"/> since they last got them; null when none did.</summary>
 	public static string Changes( SuperuserHostState state, SuperuserHost host, SuperuserMenuHost menu, SuperuserMenuSubscriber subscriber )

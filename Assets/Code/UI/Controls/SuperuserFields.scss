@@ -95,6 +95,8 @@
 	height: $row;
 	cursor: w-resize;
 
+	// Keep the press and release on the slider even as the handle moves under the cursor.
+	.track, .track * { pointer-events: none; }
 	.track { position: relative; flex-grow: 1; height: 12px; }
 	.bar { position: absolute; left: 0; right: 0; top: 4px; height: 4px; background-color: $bg-well; }
 	.fill { position: absolute; left: 0; top: 0; bottom: 0; background-color: $text-2; }

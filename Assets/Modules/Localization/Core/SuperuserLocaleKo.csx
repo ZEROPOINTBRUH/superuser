@@ -217,6 +217,9 @@ public static class SuperuserLocaleKo
 		d["Reduce motion"] = "움직임 줄이기";
 		d["Fades instead of movement; no glows or counting."] = "이동 애니메이션 대신 페이드를 사용하며 강조 효과와 숫자 카운팅을 끕니다.";
 		d["Search settings"] = "설정 검색";
+		d["Expand all"] = "모두 펼치기";
+		d["Collapse all"] = "모두 접기";
+		d["Reset all changed settings in this category, including those hidden by search?"] = "검색으로 숨겨진 항목을 포함하여 이 카테고리에서 변경한 모든 설정을 초기화하시겠습니까?";
 		d["Language"] = "언어";
 		d["Default language"] = "기본 언어";
 		d["Menu language for admins who have not picked their own."] = "개별 언어를 선택하지 않은 관리자에게 적용되는 메뉴 언어입니다.";
