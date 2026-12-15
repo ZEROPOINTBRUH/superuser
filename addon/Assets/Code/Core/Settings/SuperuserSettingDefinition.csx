@@ -19,6 +19,7 @@ public sealed class SuperuserSettingDefinition
 	public const int MaximumTextLength = 256;
 	public const int MaximumListItems = 64;
 	public const int MaximumItemLength = 64;
+	const int MaximumBlocklistItemLength = 256;
 	public const int MaximumChoices = 64;
 	public const int MaximumGroupLength = 64;
 	public const int MaximumTitleLength = 128;
@@ -26,6 +27,13 @@ public sealed class SuperuserSettingDefinition
 
 	/// <summary>The longest canonical value of any kind (a full list).</summary>
 	public const int MaximumValueLength = MaximumListItems * (MaximumItemLength + 1);
+
+	/// <summary>These lists hold asset paths or tool names, with case-insensitive matching.</summary>
+	public static bool IsBlocklist( string key ) => key == "propprotection.blocked_models"
+		|| key == "propprotection.blocked_entities" || key == "propprotection.blocked_tools";
+
+	/// <summary>Maximum characters in one list entry; the total stored value still has the same cap.</summary>
+	public static int ItemLimit( string key ) => IsBlocklist( key ) ? MaximumBlocklistItemLength : MaximumItemLength;
 
 	const int MaximumNumberLength = 32;
 	const double Steps = 100;
@@ -206,9 +214,13 @@ public sealed class SuperuserSettingDefinition
 		if ( HasControl( value ) ) return $"{Key} can't hold control characters.";
 		var items = value.Split( ',' );
 		if ( items.Length > MaximumListItems * 2 ) return $"{Key} holds at most {MaximumListItems} items.";
-		if ( Items( value ).Count > MaximumListItems ) return $"{Key} holds at most {MaximumListItems} items.";
+		var unique = Items( value );
+		if ( unique.Count > MaximumListItems ) return $"{Key} holds at most {MaximumListItems} items.";
+		var limit = ItemLimit( Key );
 		foreach ( var item in items )
-			if ( item.Trim().Length > MaximumItemLength ) return $"Each item of {Key} is at most {MaximumItemLength} characters.";
+			if ( item.Trim().Length > limit ) return $"Each item of {Key} is at most {limit} characters.";
+		if ( value.Length > MaximumValueLength && string.Join( ",", unique ).Length > MaximumValueLength )
+			return $"{Key} holds at most {MaximumValueLength} characters in total.";
 		return null;
 	}
 

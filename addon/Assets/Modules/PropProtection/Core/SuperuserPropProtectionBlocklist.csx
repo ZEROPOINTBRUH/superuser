@@ -77,7 +77,7 @@ public static class SuperuserPropProtectionBlocklist
 		return key.Length > 4 && key.EndsWith( "tool" ) ? key.Substring( 0, key.Length - 4 ) : key;
 	}
 
-	static string Path( string text )
+	public static string Path( string text )
 	{
 		var path = text.Trim().ToLowerInvariant().Replace( '\\', '/' ).TrimStart( '/' );
 		return path.EndsWith( "_c" ) && path.Contains( '.' ) ? path.Substring( 0, path.Length - 2 ) : path;

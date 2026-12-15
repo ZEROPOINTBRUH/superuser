@@ -1,5 +1,5 @@
 /// <summary>
-/// The settings commands: <c>set &lt;key&gt; &lt;value&gt; [--rank &lt;rank&gt;]</c>, <c>reset &lt;key&gt; [--rank &lt;rank&gt;]</c>
+/// The settings commands: <c>set &lt;key&gt; &lt;value&gt; [--rank &lt;rank&gt; | --add | --remove]</c>, <c>reset &lt;key&gt; [--rank &lt;rank&gt;]</c>
 /// (admin.settings.edit, or admin.settings.&lt;key&gt; for one setting; a module's setting or the game's) and
 /// <c>preset list|save|load|delete &lt;module&gt; [name] [group]</c> (admin.settings.presets). Every change is checked
 /// against the setting's kind, range and choices, journaled before it applies, and answered with an Undo line.
@@ -7,6 +7,8 @@
 public static class SuperuserSettingActions
 {
 	public const string RankFlag = "--rank";
+	public const string AddFlag = "--add";
+	public const string RemoveFlag = "--remove";
 	public const string CategoryFlag = "--category";
 
 	/// <summary>
@@ -45,21 +47,38 @@ public static class SuperuserSettingActions
 	public static SuperuserCommandResult Set( SuperuserHostState state, SuperuserHost host, Connection caller, string actor, SuperuserArguments arguments, bool reset )
 	{
 		var key = arguments.Text( "key" ).ToLowerInvariant();
-		if ( reset && arguments.Has( "for" ) && arguments.Text( "for" ) == CategoryFlag )
+		var flag = arguments.Has( "for" ) ? arguments.Text( "for" ) : "";
+		if ( reset && flag == CategoryFlag )
 		{
 			if ( arguments.Has( "rank" ) ) return Refused( "invalid", "A category reset can't take a rank." );
 			return ResetCategory( state, host, caller, actor, key );
 		}
-		var rank = RankOf( arguments );
+		var edit = flag == AddFlag || flag == RemoveFlag;
+		if ( edit && arguments.Has( "rank" ) ) return Refused( "invalid", $"{flag} takes one item and no rank." );
+		var rank = edit ? "" : RankOf( arguments );
 		if ( rank is null ) return Refused( "invalid", $"Name the rank after {RankFlag}: set <key> <value> {RankFlag} <rank>." );
 		var definition = state.Settings.Registry.Definition( key );
 		var value = reset ? null : arguments.Text( "value" );
+		if ( edit && definition is null ) return Refused( "invalid", $"{flag} requires a module list setting." );
 		if ( definition is null ) return Game( state, host, caller, actor, key, value, rank );
 		var decision = state.Resolver.MayChangeSetting( actor, key );
 		if ( !decision.IsAllowed ) return Refused( "denied", decision.Reason );
 		var refused = OwnersRefusal( state, actor, definition ) ?? (rank == "" ? null : RankRefusal( state, actor, rank ));
 		if ( refused is not null ) return refused;
+		if ( edit ) return EditList( state, definition, value, flag == AddFlag );
 		return reset ? Reset( state, definition, rank ) : Change( state, definition, rank, value );
+	}
+
+	// Read and commit synchronously on the host. Undo also changes just this entry, even after other edits.
+	static SuperuserCommandResult EditList( SuperuserHostState state, SuperuserSettingDefinition definition, string text, bool add )
+	{
+		var edit = new SuperuserSettingListEdit( state.Settings.Registry, definition, text, add );
+		if ( edit.Problem is not null ) return Refused( edit.NoChange ? "nochange" : "invalid", edit.Problem );
+		var failed = Commit( state, definition, "", edit.Value );
+		if ( failed is not null ) return failed;
+		var undo = $"set {definition.Key} {Quote( edit.Item )} {(add ? RemoveFlag : AddFlag)}";
+		var message = add ? $"Added {edit.Item} to {definition.Title}." : $"Removed {edit.Item} from {definition.Title}.";
+		return SuperuserCommandResult.Undoable( message, undo );
 	}
 
 	// One rate-limited request. Derive membership on the host from the same permission- and owner-filtered
