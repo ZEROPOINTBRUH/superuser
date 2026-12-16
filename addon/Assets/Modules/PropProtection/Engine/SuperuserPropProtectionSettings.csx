@@ -41,6 +41,9 @@ public sealed class SuperuserPropProtectionSettings
 	/// <summary>Buddies may touch each other's props; off, the lists are kept but give nobody access and can't grow.</summary>
 	public bool BuddiesOn { get; private set; } = true;
 
+	/// <summary>all, physgun, tool or use. all shares every action; otherwise buddies only get that one.</summary>
+	public string BuddyShare { get; private set; } = "all";
+
 	/// <summary>Reads every setting again (at start, and when staff change one).</summary>
 	public void Read()
 	{
@@ -54,6 +57,8 @@ public sealed class SuperuserPropProtectionSettings
 		PropKillWindow = (float)Superuser.SettingNumber( PropKillSeconds );
 		GhostSpawns = Superuser.SettingBool( Ghosting );
 		BuddiesOn = Superuser.SettingBool( BuddiesKey );
+		BuddyShare = Superuser.SettingValue( "propprotection.buddy_share" );
+		if ( BuddyShare != "physgun" && BuddyShare != "tool" && BuddyShare != "use" ) BuddyShare = "all";
 	}
 
 	/// <summary>A block-list as it applies to this player's rank.</summary>
@@ -70,6 +75,8 @@ public sealed class SuperuserPropProtectionSettings
 	/// <summary>Declares the settings and the built-in presets (in the module's Start).</summary>
 	public static void Declare()
 	{
+		Superuser.Setting( "propprotection.buddy_share", "choice", "all", 0, 0, "all,physgun,tool,use", "Protection", "settings", "Buddy share",
+			"all: a buddy may physgun, tool and use. Otherwise they only get that one action.", false );
 		Superuser.Setting( BuddiesKey, "bool", "true", 0, 0, "", "Protection", "", "Buddies",
 			"Players may let buddies touch their props (/buddy). Off: buddies get no access and nobody can add one; the lists are kept for when it is on again.", false );
 		Superuser.Setting( Physgun, "bool", "true", 0, 0, "", "Protection", "", "Physgun", "Only the owner, their buddies and higher ranks may move a prop with the physgun.", false );

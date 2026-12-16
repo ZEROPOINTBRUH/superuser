@@ -107,12 +107,16 @@ public sealed class SuperuserPropProtectionState
 	// ---- Who may touch what
 
 	/// <summary>Whether the player may physgun, carry, tool or damage this object.</summary>
-	public bool MayTouch( Connection actor, SuperuserPropProtectionProp record )
+	public bool MayTouch( Connection actor, SuperuserPropProtectionProp record ) => MayTouch( actor, record, "all" );
+
+	public bool MayTouch( Connection actor, SuperuserPropProtectionProp record, string part )
 	{
 		if ( record is null || !record.IsOwned ) return true;
 		if ( actor is null ) return false;
 		var id = actor.SteamId.ToString();
-		return id == record.Owner || (Settings.BuddiesOn && Buddies.Has( record.Owner, id )) || MayBypass( actor, record.Owner );
+		var share = Settings.BuddyShare ?? "all";
+		var buddy = Settings.BuddiesOn && Buddies.Has( record.Owner, id ) && (share == "all" || share == part || part == "all");
+		return id == record.Owner || buddy || MayBypass( actor, record.Owner );
 	}
 
 	/// <summary>Whether the player outranks the owner (per the immunity rules) and holds propprotection.bypass.</summary>

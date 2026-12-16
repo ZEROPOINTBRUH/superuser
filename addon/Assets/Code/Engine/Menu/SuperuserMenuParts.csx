@@ -211,6 +211,11 @@ public static class SuperuserMenuParts
 		var json = new JsonObject();
 		var kinds = new JsonArray();
 		kinds.Add( JsonValue.Create( "audit" ) );
+		kinds.Add( JsonValue.Create( "connections" ) );
+		kinds.Add( JsonValue.Create( "chat" ) );
+		kinds.Add( JsonValue.Create( "spawns" ) );
+		kinds.Add( JsonValue.Create( "kills" ) );
+		kinds.Add( JsonValue.Create( "tools" ) );
 		json["kinds"] = kinds;
 		if ( state.Resolver.RankGroup( id ) == SuperuserGroup.OwnerId ) json["store"] = menu.Audit.Store( state );
 		return json;

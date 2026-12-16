@@ -74,7 +74,12 @@ public sealed class SuperuserGameplayMover
 		if ( controller.DeaccelerationTime != decelerate ) controller.DeaccelerationTime = decelerate;
 	}
 
-	float Pick( int index, float unit ) => _values[index] > 0 ? _values[index] * unit : Original( index );
+	float Pick( int index, float unit )
+	{
+		if ( (index == SuperuserGameplayMovement.Acceleration || index == SuperuserGameplayMovement.Deceleration) && _values[index] <= 0 )
+			return Original( index );
+		return _values[index] * unit;
+	}
 
 	float Original( int index )
 	{

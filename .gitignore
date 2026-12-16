@@ -1,6 +1,7 @@
 # Editor files
 .vs/
 .vscode/
+*.meta
 *.csproj
 obj
 bin
@@ -29,3 +30,7 @@ DEVLOG.md
 # The addon's test and compile tools are plain .NET projects.
 !addon/Tools/**/*.csproj
 docs-dev/
+
+# example projects (carried over from garrys mod)
+exampleaddons/
+exampleaddons/**

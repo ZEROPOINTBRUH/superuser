@@ -95,11 +95,10 @@ public sealed class SuperuserRankResolver
 	}
 
 	/// <summary>
-	/// The ranks whose setting overrides apply to the player, the one that wins first: "owner" for owners, then those of
-	/// the groups the player is in themself (not the ones those inherit) at the player's highest level (inheritance
-	/// counted), by id; a player in no group (owners aside) has "player". So an override of a rank reaches players of
-	/// that rank only, never one who outranks it. Cached:
-	/// the same list comes back until the resolver is replaced, so per-player setting reads don't allocate. Don't change it.
+	/// The ranks whose setting overrides apply, the one that wins first: "owner" for owners, then the groups the player
+	/// is in at their highest level, then each of those groups' parents (so a rank inherits a parent's override until
+	/// it sets its own), then "player" when they are in no group. Cached: the same list comes back until the resolver
+	/// is replaced. Don't change it.
 	/// </summary>
 	public List<string> SettingRanks( string actor )
 	{
@@ -122,6 +121,16 @@ public sealed class SuperuserRankResolver
 
 		groups.Sort( ( a, b ) => string.CompareOrdinal( a, b ) );
 		ranks.AddRange( groups );
+		for ( var i = 0; i < groups.Count; i++ )
+		{
+			if ( !_ancestors.ContainsKey( groups[i] ) ) continue;
+			foreach ( var ancestor in _ancestors[groups[i]] )
+			{
+				if ( ancestor == groups[i] || ranks.Contains( ancestor ) ) continue;
+				ranks.Add( ancestor );
+			}
+		}
+
 		if ( !owner && groups.Count == 0 && actor != Console ) ranks.Add( SuperuserRanks.PlayerGroup );
 		_settingRanks[actor] = ranks;
 		return ranks;

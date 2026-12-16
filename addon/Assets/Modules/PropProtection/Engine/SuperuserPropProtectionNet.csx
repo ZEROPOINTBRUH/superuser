@@ -78,7 +78,8 @@ public sealed class SuperuserPropProtectionNet : Component, Global.ISpawnEvents,
 		{
 			var settings = _state.Settings;
 			var on = guard == GuardPhysgun ? settings.GuardPhysgun : guard == GuardToolgun ? settings.GuardToolgun : settings.GuardCarry;
-			return !on || _state.MayTouch( actor, _state.Props.Get( root ) );
+			var part = guard == GuardPhysgun ? "physgun" : guard == GuardToolgun ? "tool" : "use";
+			return !on || _state.MayTouch( actor, _state.Props.Get( root ), part );
 		}
 
 		if ( (Guards & guard) == 0 || actor is null ) return true;

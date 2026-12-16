@@ -43,6 +43,7 @@ public sealed class SuperuserHostState
 	List<string> _modulePermissions = new List<string>();
 	List<string> _modulePermissionOwners = new List<string>();
 	Dictionary<string, string> _permissionTitles = new Dictionary<string, string>();
+	Dictionary<string, string> _permissionCategories = new Dictionary<string, string>();
 	bool _settingKeysDropped;
 	// Every server setting's own key (admin.settings.<key>) as of the last rebuild: holding one makes staff
 	List<string> _settingKeys = new List<string>();
@@ -347,6 +348,7 @@ public sealed class SuperuserHostState
 		_catalogsDirty = true;
 		var id = PlayerId( connection );
 		if ( id is null ) return;
+		SuperuserActivityLog.Write( "connections", (connection.DisplayName ?? id) + " joined" );
 		Settings.Joined( connection, id );
 		var ban = BanFor( host.Adapter, connection, id );
 		if ( ban is not null && !connection.IsHost )
@@ -362,7 +364,7 @@ public sealed class SuperuserHostState
 		Departures.Arrived( connection.Id.ToString(), id, connection.DisplayName );
 		JoinWatch.Joined( this, connection, id );
 		var gag = _data.Ledger.Active( id, SuperuserModerationKind.VoiceGag, Now() );
-		if ( gag is not null ) Notify( host, connection, "You are gagged " + Until( gag ) + ": " + gag.Reason + ". Other players can't hear your voice." );
+		if ( gag is not null ) Notify( host, connection, "You are gagged " + Until( gag ) + ": " + gag.Reason + ". Other players can't hear your voice or read your public chat." );
 		Warnings.Joined( this, host, connection, id );
 		if ( Has( id, SuperuserPermissions.AuditRead ) )
 			foreach ( var notice in _notices.Skip( Math.Max( 0, _notices.Count - NoticesOnJoin ) ) ) host.SendNotice( connection, "Superuser: " + notice );
@@ -400,6 +402,7 @@ public sealed class SuperuserHostState
 		Screenshots.Left( this, host, connection );
 		// Whether they leave vanished: then the recent list shows them only to those who may find vanished players
 		var steamId = Departures.Connected( key ) ?? PlayerId( connection );
+		SuperuserActivityLog.Write( "connections", (connection.DisplayName ?? steamId ?? "player") + " left" );
 		var leftVanished = Vanish.IsVanished( steamId );
 		Vanish.Left( this, host, connection );
 		_catalogsDirty = true;
@@ -656,6 +659,7 @@ public sealed class SuperuserHostState
 
 		_permissionTitles[key] = label;
 		_permissionDescriptions[key] = help;
+		if ( !_permissionCategories.ContainsKey( key ) ) _permissionCategories[key] = SuperuserPermissionCategories.Of( key );
 		if ( !_data.Ranks.IsDefaulted( key ) ) GrantDefault( owner, key, rank );
 		return null;
 	}
@@ -669,6 +673,8 @@ public sealed class SuperuserHostState
 		if ( !_data.Ranks.IsDefaulted( SuperuserPermissions.Unwarn ) ) GrantDefault( "superuser", SuperuserPermissions.Unwarn, "moderator" );
 		if ( !_data.Ranks.IsDefaulted( SuperuserPermissions.PlayersView ) ) GrantDefault( "superuser", SuperuserPermissions.PlayersView, "moderator" );
 		if ( !_data.Ranks.IsDefaulted( SuperuserPermissions.ModulesView ) ) GrantDefault( "superuser", SuperuserPermissions.ModulesView, "admin" );
+		if ( !_data.Ranks.IsDefaulted( SuperuserPermissions.AuditRead ) ) GrantDefault( "superuser", SuperuserPermissions.AuditRead, "admin" );
+		if ( !_data.Ranks.IsDefaulted( SuperuserPermissions.Ip ) ) GrantDefault( "superuser", SuperuserPermissions.Ip, "admin" );
 	}
 
 	// Journaled and audited as the module's default grant; a failure is retried at the module's next start
@@ -688,6 +694,18 @@ public sealed class SuperuserHostState
 
 	/// <summary>A module permission's title, or "" for one no module registered.</summary>
 	public string PermissionTitle( string key ) => _permissionTitles.ContainsKey( key ) ? _permissionTitles[key] : "";
+
+	public string PermissionCategory( string key )
+	{
+		if ( key is not null && _permissionCategories.ContainsKey( key ) && _permissionCategories[key] != "" ) return _permissionCategories[key];
+		return SuperuserPermissionCategories.Of( key );
+	}
+
+	public void SetPermissionCategory( string key, string category )
+	{
+		if ( string.IsNullOrEmpty( key ) ) return;
+		_permissionCategories[key] = string.IsNullOrWhiteSpace( category ) ? SuperuserPermissionCategories.Of( key ) : category.Trim();
+	}
 
 	/// <summary>A module permission's description, or "".</summary>
 	public string PermissionDescription( string key ) => _permissionDescriptions.ContainsKey( key ) ? _permissionDescriptions[key] : "";
@@ -821,7 +839,7 @@ public sealed class SuperuserHostState
 			var id = PlayerId( connection );
 			if ( id is null ) continue;
 			if ( _data.Ledger.Active( id, SuperuserModerationKind.VoiceGag, now ) is not null ) gagged.Add( id );
-			else if ( _gagged.Contains( id ) ) Notify( host, connection, "Your gag has ended: other players can hear your voice again." );
+			else if ( _gagged.Contains( id ) ) Notify( host, connection, "Your gag has ended: other players can hear you and read your public chat again." );
 		}
 
 		_gagged = gagged;
@@ -925,7 +943,8 @@ public sealed class SuperuserHostState
 	{
 		var registry = Settings.Registry;
 		var appeal = registry.Definition( SuperuserCoreSettings.Appeal ) is null ? "" : registry.Value( SuperuserCoreSettings.Appeal );
-		return SuperuserBanNotice.Text( ban, appeal, byAddress );
+		var template = registry.Definition( SuperuserCoreSettings.BanJoin ) is null ? "" : registry.Value( SuperuserCoreSettings.BanJoin );
+		return SuperuserBanNotice.Text( ban, appeal, byAddress, template );
 	}
 
 	/// <summary>"permanently" or "until 2026-12-06 14:00 UTC".</summary>

@@ -91,7 +91,7 @@ public static class SuperuserPlayersText
 		switch ( action )
 		{
 			case "kick": return "Disconnect this player now. They can join again.";
-			case "gag": return "Stop their voice reaching anyone for the length.";
+			case "gag": return "Stop their voice, and drop their public chat, for the length.";
 			case "ungag": return "Let them speak again.";
 			case "warn": return "Record a warning; they see it in chat. Warnings add up to the escalation rules.";
 			case "ban": return "Ban this Steam ID for the length, or permanently. Works offline too.";

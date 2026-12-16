@@ -156,7 +156,7 @@ public sealed class SuperuserModulesDetail : Sandbox.UI.Panel
 			try { _panels[i].Update(); }
 			catch ( Exception e )
 			{
-				Log.Warning( "Superuser modules: " + _panels[i].GetType().Name + " failed to update: " + e.Message );
+				Log.Warning( "Superuser modules: " + _panels[i].Module() + " failed to update: " + e.Message );
 				Hide( _panels[i] );
 				_panels.RemoveAt( i );
 			}
@@ -203,7 +203,7 @@ public sealed class SuperuserModulesDetail : Sandbox.UI.Panel
 			var column = _panelsHolder.AddChild<Sandbox.UI.Panel>();
 			column.Style.FlexDirection = FlexDirection.Column;
 			try { _panels[i].Build( column ); }
-			catch ( Exception e ) { Log.Warning( "Superuser modules: " + _panels[i].GetType().Name + " failed to build: " + e.Message ); }
+			catch ( Exception e ) { Log.Warning( "Superuser modules: " + _panels[i].Module() + " failed to build: " + e.Message ); }
 		}
 
 		_bar.Refresh();
@@ -212,7 +212,7 @@ public sealed class SuperuserModulesDetail : Sandbox.UI.Panel
 	static void Hide( SuperuserModulePanel panel )
 	{
 		try { panel.Hidden(); }
-		catch ( Exception e ) { Log.Warning( "Superuser modules: " + panel.GetType().Name + " failed to stop: " + e.Message ); }
+		catch ( Exception e ) { Log.Warning( "Superuser modules: " + panel.Module() + " failed to stop: " + e.Message ); }
 	}
 
 	static SuperuserModulePanel MakePanel( string name )

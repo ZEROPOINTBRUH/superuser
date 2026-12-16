@@ -87,7 +87,12 @@ public sealed class SuperuserCommandField : Sandbox.UI.Panel
 		AddPreset( "perm", SuperuserLocale.Text( "For good" ) );
 		System.Action<string> preset = value => { _text.Text = value; };
 		_presets.Changed = preset;
+		_preview = AddChild( new Sandbox.UI.Label( "" ) );
+		_preview.AddClass( "command-duration-preview" );
+		_preview.AddClass( "hidden" );
 	}
+
+	Sandbox.UI.Label _preview;
 
 	void AddPreset( string value, string hint )
 	{
@@ -186,6 +191,12 @@ public sealed class SuperuserCommandField : Sandbox.UI.Panel
 		var raw = _picker is not null ? _picker.Text : _text is not null ? _text.Text : null;
 		if ( raw is null || raw == _seen ) return;
 		_seen = raw;
+		if ( _preview is not null && _text is not null )
+		{
+			var parsed = raw == "" ? null : SuperuserDuration.Parse( raw );
+			_preview.Text = parsed is null ? "" : parsed.Text();
+			_preview.SetClass( "hidden", parsed is null );
+		}
 		MarkInvalid( false );
 		if ( _picker is not null && _pickedId != "" && raw.Trim() != _pickedName )
 		{

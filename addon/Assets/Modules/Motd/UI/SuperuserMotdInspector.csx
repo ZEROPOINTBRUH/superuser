@@ -151,7 +151,7 @@ public sealed class SuperuserMotdInspector : Sandbox.UI.Panel
 
 	void WindowRows( SuperuserPropertySection section, SuperuserMotdDocument document )
 	{
-		var title = Field( section, "Title", "The window's title. {player} and {players} work.", document.Title, SuperuserMotdDocument.MostTitle );
+		var title = Field( section, "Title", "The window's title. {player}, {players}, {hostname} and {map} work.", document.Title, SuperuserMotdDocument.MostTitle );
 		System.Action<string> titled = value => { document.Title = value; Tell( "window" ); };
 		title.Changed = titled;
 		System.Action<float> width = value => { document.Width = (int)value; Tell( "size" ); };

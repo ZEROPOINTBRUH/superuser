@@ -66,3 +66,12 @@ Set a greeting for everyone, then give moderators their own message:
 
 See the [module guide](https://sbox.chomnr.com/superuser/developers/) or browse
 [more examples](../addon/Fixtures/Modules/Docs), including scheduled reminders and spawn cooldowns.
+
+## Permission categories
+
+`Superuser.Permission` accepts an optional category. The ranks page groups keys by that label
+(or by the key's first segment when you leave it empty).
+
+```csharp
+Superuser.Permission( "greeter.greet", "Greet", "Run /greet.", "player", "Chat" );
+```

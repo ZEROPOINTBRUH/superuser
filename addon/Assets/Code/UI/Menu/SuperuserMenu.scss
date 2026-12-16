@@ -128,6 +128,27 @@
 	.rail-spacer { flex-grow: 1; }
 }
 
+// A band name, same capitals as the entries, quieter and not a row
+.rail-group
+{
+	flex-shrink: 0;
+	align-items: center;
+	height: 22px;
+	margin-top: $s-3;
+	padding: 0 $s-3;
+	font-family: $font-ui;
+	font-size: $fs-kbd;
+	font-weight: 600;
+	letter-spacing: $track;
+	text-transform: uppercase;
+	color: $text-2;
+	white-space: nowrap;
+	overflow: hidden;
+
+	&:first-child { margin-top: 0; }
+	&.hidden { display: none; }
+}
+
 .rail-entry
 {
 	flex-direction: row;
@@ -252,6 +273,18 @@
 	min-height: 0;
 	padding: $s-4;
 	gap: $s-3;
+}
+
+.menu-note
+{
+	flex-shrink: 0;
+	width: 100%;
+	font-family: $font-body;
+	font-size: $fs-body;
+	color: $text-2;
+	white-space: normal;
+
+	&.hidden { display: none; }
 }
 
 // A section in its own window, said in the main window

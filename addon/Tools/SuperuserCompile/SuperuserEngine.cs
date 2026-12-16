@@ -144,8 +144,13 @@ sealed class SuperuserEngine
 			Defines = Array.Empty<string>(),
 			GlobalUsings = new[] { "System", "System.Collections.Generic", "System.Linq", "System.Threading.Tasks", "Sandbox" },
 		};
-		typeof( Sandbox.CodeGenerator ).GetProperty( "ForScriptRuntime", Instance ).SetValue( generator, true );
-		foreach ( var reference in References() ) generator.AddReference( reference );
+		var generatorType = typeof( Sandbox.CodeGenerator );
+		var forScripts = generatorType.GetProperty( "ForScriptRuntime", Instance );
+		if ( forScripts is not null ) forScripts.SetValue( generator, true );
+		var profile = generatorType.GetProperty( "Profile", Instance );
+		if ( profile is not null ) profile.SetValue( generator, Enum.Parse( profile.PropertyType, "Script" ) );
+		foreach ( var reference in References() )
+			if ( reference is not null ) generator.AddReference( reference );
 
 		var paths = networking.ToHashSet( StringComparer.OrdinalIgnoreCase );
 		var companion = 0;
@@ -202,8 +207,11 @@ sealed class SuperuserEngine
 		references = framework.Values.Cast<MetadataReference>().ToList();
 		var frameworkNames = framework.Keys.Cast<string>().ToHashSet( StringComparer.OrdinalIgnoreCase );
 		foreach ( var assembly in LibraryAssemblies() )
-			if ( !assembly.IsDynamic && assembly != typeof( object ).Assembly && !frameworkNames.Contains( assembly.GetName().Name + ".dll" ) )
-				references.Add( MetadataReference.CreateFromFile( assembly.Location ) );
+		{
+			if ( assembly.IsDynamic || assembly == typeof( object ).Assembly || frameworkNames.Contains( assembly.GetName().Name + ".dll" ) ) continue;
+			if ( string.IsNullOrEmpty( assembly.Location ) || !File.Exists( assembly.Location ) ) continue;
+			references.Add( MetadataReference.CreateFromFile( assembly.Location ) );
+		}
 		return references;
 	}
 

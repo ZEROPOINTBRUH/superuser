@@ -106,7 +106,7 @@ public static class SuperuserCommands
 				.OrNarrow( SuperuserPermissions.UnbanOwn ).Argument( Reason() ),
 			Change( "banip", SuperuserPermissions.BanIp, "Ban a player and the network address they joined from (dedicated servers).", anyone )
 				.Argument( Length() ).Argument( Reason() ),
-			Change( "gag", SuperuserPermissions.Gag, "Stop everyone hearing a player's voice for a length of time.", anyone ).Argument( Length() ).Argument( Reason() ),
+			Change( "gag", SuperuserPermissions.Gag, "Stop a player's voice and drop their public chat for a length of time.", anyone ).Argument( Length() ).Argument( Reason() ),
 			Change( "ungag", SuperuserPermissions.Ungag, "Lift a player's gag.", SuperuserTargetPolicy.AnyPlayer ).Argument( Reason() ),
 			Change( "warn", SuperuserPermissions.Warn, "Warn a player; enough warnings punish on their own.", anyone ).Argument( Reason() ),
 			Change( "unwarn", SuperuserPermissions.Unwarn, "Remove one of a player's warnings; it stays in their history.", anyone )
@@ -154,7 +154,7 @@ public static class SuperuserCommands
 			Read( "punishments", SuperuserPermissions.Punish, "List the punishment templates and their ladders, rank limits and warning-points rules." ),
 			new SuperuserCommandDescriptor( "punishment", SuperuserPermissions.PunishmentManage, "Change a rank's limit, when warning points expire, or a warning-points escalation.",
 					SuperuserExecutionPolicy.ChangesState )
-				.Argument( SuperuserArgumentDescriptor.Choice( "action", "limit, expiry or escalation.", new List<string> { "limit", "expiry", "escalation" } ) )
+				.Argument( SuperuserArgumentDescriptor.Choice( "action", "limit, expiry, escalation or template.", new List<string> { "limit", "expiry", "escalation", "template" } ) )
 				.Argument( SuperuserArgumentDescriptor.Text( "first", "limit: the rank. expiry: days. escalation: points." ) )
 				.Argument( SuperuserArgumentDescriptor.Text( "second", "limit: ban or gag. escalation: kick, ban, gag or none." ).Optional() )
 				.Argument( SuperuserArgumentDescriptor.Text( "third", "limit: a length (30m, 7d, perm) or none. escalation: the ban or gag length." ).Optional() ),

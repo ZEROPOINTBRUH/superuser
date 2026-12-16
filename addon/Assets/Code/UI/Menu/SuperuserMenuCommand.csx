@@ -10,7 +10,7 @@ public static class SuperuserMenuCommand
 
 	/// <summary>Descriptor used for command bar and palette autocomplete (admins only).</summary>
 	public static SuperuserCommandDescriptor Descriptor()
-		=> new SuperuserCommandDescriptor( Name, SuperuserPermissions.Help, "Open the admin menu, or rebind its key.", SuperuserExecutionPolicy.ReadOnly )
+		=> new SuperuserCommandDescriptor( Name, SuperuserPermissions.Help, "Open the admin menu, or rebind its key. In chat, !menu opens it too.", SuperuserExecutionPolicy.ReadOnly )
 			.Argument( SuperuserArgumentDescriptor.Choice( "action", "Leave empty to open the menu, or type key to rebind it.", new List<string> { "key" } ).Optional() )
 			.Argument( SuperuserArgumentDescriptor.Choice( "key", "Key that opens the menu.", SuperuserMenuKey.CompletableKeys() ).Optional() );
 	/// <summary>Fills <paramref name="into"/> with the host commands plus <c>/menu</c> when this player is an admin.</summary>

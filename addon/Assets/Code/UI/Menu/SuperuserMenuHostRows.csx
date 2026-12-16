@@ -274,6 +274,8 @@ public static class SuperuserMenuHostRows
 	{
 		var permission = new SuperuserMenuPermission();
 		permission.Key = Text( json, "key" );
+		permission.Title = Text( json, "title" );
+		permission.Category = Text( json, "category" );
 		permission.Description = Text( json, "description" );
 		permission.Module = Text( json, "module" );
 		permission.Effect = Text( json, "effect" );

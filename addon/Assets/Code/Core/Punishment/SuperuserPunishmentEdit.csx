@@ -6,6 +6,14 @@
 public static class SuperuserPunishmentEdit
 {
 	/// <summary>The rules with <c>group</c>'s longest <c>kind</c> set to <c>longest</c>, or cleared (no limit) when null.</summary>
+	public static SuperuserPunishmentSettings WithTemplate( SuperuserPunishmentSettings settings, SuperuserPunishmentTemplate template, bool add )
+	{
+		var copy = Copy( settings );
+		if ( add ) copy.AddTemplate( template );
+		else if ( !copy.RemoveTemplate( template is null ? "" : template.Id ) ) throw new Exception( "That template isn't there." );
+		return copy;
+	}
+
 	public static SuperuserPunishmentSettings WithLimit( SuperuserPunishmentSettings settings, string group, SuperuserModerationKind kind, SuperuserDuration longest )
 	{
 		var copy = Copy( settings );

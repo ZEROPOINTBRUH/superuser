@@ -113,13 +113,17 @@ public static class Superuser
 	/// of help for the permissions page. <c>defaultRank</c> ("" for nobody, "player", "moderator" or "admin") is granted
 	/// the key the first time this server ever sees it, and never again: owners change it like any grant afterwards.
 	/// </summary>
-	public static void Permission( string key, string title, string description, string defaultRank )
+	public static void Permission( string key, string title, string description, string defaultRank ) => Permission( key, title, description, defaultRank, "" );
+
+	/// <summary>As <see cref="Permission(string, string, string, string)"/> with a category label for the ranks page.</summary>
+	public static void Permission( string key, string title, string description, string defaultRank, string category )
 	{
 		var state = State();
 		var owner = state.Modules.Registering;
 		if ( owner == "" ) throw new Exception( "Register permissions in your module's Start()." );
 		var problem = state.RegisterPermission( owner, key, title, description, defaultRank );
 		if ( problem is not null ) throw new Exception( problem );
+		state.SetPermissionCategory( key, category );
 	}
 
 	// ---- Settings: declared in Start, changed only by staff (set, reset, preset), read here
@@ -141,6 +145,58 @@ public static class Superuser
 			state.Data.Settings );
 	}
 
+	/// <summary>
+	/// Drops a saved server value or rank override that is still the old stand-in (such as "0" or "-1"), so the
+	/// setting's declared default is what gets saved and shown. Call it in Start, immediately after <see cref="Setting"/>.
+	/// </summary>
+	public static void ReplaceSentinel( string key, string sentinel )
+	{
+		var state = State();
+		var owner = state.Modules.Registering;
+		if ( owner == "" || string.IsNullOrEmpty( sentinel ) ) return;
+		var saved = state.Data.Settings.Find( owner );
+		if ( saved is null ) return;
+		var changed = false;
+		if ( saved.Value( key ) == sentinel )
+		{
+			saved.Set( key, "", null );
+			changed = true;
+		}
+
+		foreach ( var rank in saved.OverrideRanks( key ) )
+		{
+			if ( saved.Override( key, rank ) != sentinel ) continue;
+			saved.Set( key, rank, null );
+			changed = true;
+		}
+
+		if ( !changed ) return;
+		state.Data.Settings.Mark( owner );
+		state.Settings.Registry.Refresh( state.Data.Settings, key );
+		state.Settings.Changed();
+	}
+
+	/// <summary>The module's saved value for <paramref name="key"/>, or null when that key was never written.</summary>
+	public static string SavedValue( string key )
+	{
+		var state = State();
+		var saved = state.Data.Settings.Find( state.Modules.Registering );
+		return saved is null ? null : saved.Value( key );
+	}
+
+	/// <summary>Writes <paramref name="value"/> as the module's saved server value and refreshes that key when it is declared.</summary>
+	public static void KeepSaved( string key, string value )
+	{
+		var state = State();
+		var owner = state.Modules.Registering;
+		if ( owner == "" ) return;
+		var saved = state.Data.Settings.Module( owner );
+		saved.Set( key, "", value );
+		state.Data.Settings.Mark( owner );
+		if ( state.Settings.Registry.Definition( key ) is not null ) state.Settings.Registry.Refresh( state.Data.Settings, key );
+		state.Settings.Changed();
+	}
+
 	/// <summary>A value of one of the module's settings in a built-in preset (lenient, standard, strict...), in Start after the setting.</summary>
 	public static void SettingPreset( string preset, string key, string value )
 	{
@@ -159,8 +215,9 @@ public static class Superuser
 	public static double SettingNumber( string key ) => State().Settings.Registry.Number( key );
 
 	/// <summary>
-	/// The value for this player: "owner" for owners, then the groups they are in themself (highest immunity first;
-	/// "player" for those in none), the first with a value of its own; else the server's. Inherited groups don't count.
+	/// The value for this player: "owner" for owners, then the groups they are in (highest immunity first), then the
+	/// ranks those groups inherit, then "player" for someone in no group. The first rank with a value of its own wins;
+	/// otherwise the server's saved default.
 	/// </summary>
 	public static string SettingFor( string key, Connection player )
 	{
@@ -260,6 +317,63 @@ public static class Superuser
 	{
 		var state = State();
 		return state.Settings.Registry.PresetOf( module, group, state.Data.Settings );
+	}
+
+	// ---- Tables: typed rows in store.db. Not JSON. columns and kinds are text, int, or bool.
+
+	/// <summary>Writes one row. Null when saved, else why not. The first write defines the columns.</summary>
+	public static string RowPut( string table, string id, List<string> columns, List<string> kinds, List<string> cells )
+	{
+		if ( !SuperuserKey.IsValid( table ) || !SuperuserKey.IsValid( id ) ) return "The table and the row must be lowercase keys.";
+		string schema;
+		string row;
+		try
+		{
+			schema = SuperuserRows.Schema( columns, kinds );
+			row = SuperuserRows.Row( columns, kinds, cells );
+		}
+		catch ( Exception e )
+		{
+			return e.Message;
+		}
+
+		var state = State();
+		var schemaPath = "superuser/tables/" + table + "/_schema.row";
+		var have = state.Store.Read( schemaPath );
+		if ( have != null && have != schema ) return "That table's columns don't match the ones already saved.";
+		if ( have == null )
+		{
+			var problem = state.Store.Write( schemaPath, schema );
+			if ( problem != null ) return problem;
+		}
+		return state.Store.Write( "superuser/tables/" + table + "/" + id + ".row", row );
+	}
+
+	/// <summary>One row's cells, or null when the table or the row is missing.</summary>
+	public static List<string> RowGet( string table, string id )
+	{
+		if ( !SuperuserKey.IsValid( table ) || !SuperuserKey.IsValid( id ) ) return null;
+		var state = State();
+		var schema = state.Store.Read( "superuser/tables/" + table + "/_schema.row" );
+		if ( schema == null ) return null;
+		var columns = new List<string>();
+		var kinds = new List<string>();
+		SuperuserRows.Columns( schema, columns, kinds );
+		var row = state.Store.Read( "superuser/tables/" + table + "/" + id + ".row" );
+		return row == null ? null : SuperuserRows.Cells( row, columns.Count );
+	}
+
+	/// <summary>The row ids in a table, not including its column list.</summary>
+	public static List<string> RowIds( string table )
+	{
+		var ids = new List<string>();
+		if ( !SuperuserKey.IsValid( table ) ) return ids;
+		foreach ( var name in State().Store.Files( "superuser/tables/" + table ) )
+		{
+			if ( name == "_schema.row" || !name.EndsWith( ".row" ) ) continue;
+			ids.Add( name.Substring( 0, name.Length - 4 ) );
+		}
+		return ids;
 	}
 
 	// ---- Module files: "<module id>.<name>", a JSON object of at most 512 KB, at most 256 files a module

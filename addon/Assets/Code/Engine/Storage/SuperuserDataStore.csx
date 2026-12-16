@@ -4,7 +4,92 @@
 /// </summary>
 public sealed class SuperuserDataStore : SuperuserStore
 {
+	SuperuserRecordFile _records = new SuperuserRecordFile();
+	List<string> _retire = new List<string>();
+
 	public override string Read( string path )
+	{
+		if ( IsRecord( path ) && _records.Contains( path ) ) return _records.Get( path );
+		return ReadText( path );
+	}
+
+	public override string Write( string path, string text )
+	{
+		if ( !IsRecord( path ) ) return WriteText( path, text );
+		_records.Put( path, text ?? "" );
+		var problem = _records.Save();
+		if ( problem is not null ) return problem;
+		Retire( path );
+		return null;
+	}
+
+	/// <summary>
+	/// Copies the previous table, leftover JSON documents, sidecars, and backup JSON into the row table,
+	/// writes that table and its backup in the new format, then deletes the old files. A record already in the
+	/// table is kept. The storage marker, menu layout, and append-only logs stay files.
+	/// </summary>
+	public string MigrateRecords()
+	{
+		_records.Open();
+		var imported = ImportFile( SuperuserRecordFile.Backup );
+		Absorb( "superuser" );
+		imported += AbsorbBackups( "superuser/backups" );
+		var problem = _records.Save();
+		if ( problem is not null ) return problem;
+		if ( _records.Legacy || imported > 0 || _retire.Count > 0 )
+		{
+			problem = _records.WriteSnapshot();
+			if ( problem is not null ) return problem;
+		}
+		for ( var i = 0; i < _retire.Count; i++ ) DeleteFile( _retire[i] );
+		if ( imported > 0 || _retire.Count > 0 || _records.Legacy )
+			Log.Info( "Superuser: " + _records.Count + " records in superuser/store.db. Upgraded " + imported + " old records and retired " + _retire.Count + " JSON files." );
+		_retire.Clear();
+		return null;
+	}
+
+	int ImportFile( string path )
+	{
+		var text = ReadText( path );
+		if ( string.IsNullOrEmpty( text ) ) return 0;
+		try
+		{
+			return _records.ImportMissing( text );
+		}
+		catch ( Exception e )
+		{
+			Log.Warning( "Superuser: " + path + " was not a record table (" + e.Message + ")." );
+			return 0;
+		}
+	}
+
+	int AbsorbBackups( string folder )
+	{
+		if ( !FileSystem.Data.DirectoryExists( folder ) ) return 0;
+		var added = 0;
+		var files = DiskList( folder, false );
+		for ( var i = 0; i < files.Count; i++ )
+		{
+			var name = files[i];
+			if ( !name.EndsWith( ".json" ) && !name.EndsWith( ".json.bak" ) ) continue;
+			var path = folder + "/" + name;
+			if ( _records.Contains( path ) ) 
+			{
+				Remember( path );
+				continue;
+			}
+			var text = ReadText( path );
+			if ( text is null ) continue;
+			_records.Put( path, text );
+			Remember( path );
+			added++;
+		}
+		var folders = DiskList( folder, true );
+		for ( var i = 0; i < folders.Count; i++ ) added += AbsorbBackups( folder + "/" + folders[i] );
+		return added;
+	}
+
+	string ReadText( string path )
 	{
 		try
 		{
@@ -16,7 +101,7 @@ public sealed class SuperuserDataStore : SuperuserStore
 		}
 	}
 
-	public override string Write( string path, string text )
+	string WriteText( string path, string text )
 	{
 		try
 		{
@@ -60,6 +145,11 @@ public sealed class SuperuserDataStore : SuperuserStore
 
 	public override long Size( string path )
 	{
+		if ( IsRecord( path ) && _records.Contains( path ) )
+		{
+			var text = _records.Get( path );
+			return text is null ? 0 : text.Length;
+		}
 		try
 		{
 			return FileSystem.Data.FileExists( path ) ? FileSystem.Data.FileSize( path ) : 0;
@@ -72,23 +162,22 @@ public sealed class SuperuserDataStore : SuperuserStore
 
 	public override bool Delete( string path )
 	{
-		try
+		if ( IsRecord( path ) && _records.Contains( path ) )
 		{
-			if ( FileSystem.Data.FileExists( path ) ) FileSystem.Data.DeleteFile( path );
-			return !FileSystem.Data.FileExists( path );
+			_records.Remove( path );
+			if ( _records.Save() is not null ) return false;
 		}
-		catch ( Exception )
-		{
-			return false;
-		}
+		return DeleteFile( path ) && DeleteFile( path + ".rec" );
 	}
 
 	// During import and startup a failed listing must not look like an empty data set.
 	public List<string> ListRequired( string folder, bool directories )
 	{
-		if ( !FileSystem.Data.DirectoryExists( folder ) ) return new List<string>();
-		if ( directories ) return FileSystem.Data.FindDirectory( folder, "*", false ).ToList();
-		return FileSystem.Data.FindFile( folder, "*", false ).ToList();
+		var names = DiskList( folder, directories );
+		var extra = directories ? _records.Folders( folder ) : _records.Names( folder );
+		for ( var i = 0; i < extra.Count; i++ )
+			if ( !names.Contains( extra[i] ) ) names.Add( extra[i] );
+		return names;
 	}
 
 	public override List<string> Files( string folder )
@@ -119,8 +208,107 @@ public sealed class SuperuserDataStore : SuperuserStore
 	{
 		try
 		{
+			if ( folder is not null ) _records.RemovePrefix( folder + "/" );
+			if ( _records.Save() is not null ) return false;
 			if ( FileSystem.Data.DirectoryExists( folder ) ) FileSystem.Data.DeleteDirectory( folder, true );
 			return !FileSystem.Data.DirectoryExists( folder );
+		}
+		catch ( Exception )
+		{
+			return false;
+		}
+	}
+
+	static bool IsRecord( string path )
+	{
+		if ( string.IsNullOrEmpty( path ) || !path.StartsWith( "superuser/" ) ) return false;
+		if ( path == "superuser/storage.json" || path == "superuser/owners.json" || path == "superuser/ui.json" ) return false;
+		if ( path.StartsWith( "superuser/windows/" ) || path.StartsWith( "superuser/logs/" ) || path.StartsWith( "superuser/audit/" ) ) return false;
+		if ( path.StartsWith( "superuser/chat/" ) || path.StartsWith( "superuser/backups/" ) || path.StartsWith( "superuser/damaged/" ) ) return false;
+		if ( path.StartsWith( "superuser/screenshots/" ) ) return false;
+		if ( path.EndsWith( ".corrupt" ) || path.EndsWith( ".ndjson" ) || path.EndsWith( ".rec" ) ) return false;
+		return path.EndsWith( ".json" ) || path.EndsWith( ".json.bak" ) || path.EndsWith( ".row" );
+	}
+
+	void Absorb( string folder )
+	{
+		if ( SkipFolder( folder ) ) return;
+		var files = DiskList( folder, false );
+		for ( var i = 0; i < files.Count; i++ )
+		{
+			var path = folder + "/" + files[i];
+			if ( files[i].EndsWith( ".rec" ) )
+			{
+				RememberSidecar( path );
+				continue;
+			}
+			if ( !IsRecord( path ) || _records.Contains( path ) ) continue;
+			var text = ReadText( path );
+			if ( string.IsNullOrEmpty( text ) ) continue;
+			_records.Put( path, text );
+			Remember( path );
+		}
+		var folders = DiskList( folder, true );
+		for ( var i = 0; i < folders.Count; i++ ) Absorb( folder + "/" + folders[i] );
+	}
+
+	void RememberSidecar( string path )
+	{
+		var json = path.Substring( 0, path.Length - 4 );
+		if ( !_records.Contains( json ) && string.IsNullOrEmpty( ReadText( json ) ) )
+		{
+			var packed = ReadText( path );
+			if ( !string.IsNullOrEmpty( packed ) )
+			{
+				try
+				{
+					var records = SuperuserRecordStore.Read( Convert.FromBase64String( packed ) );
+					if ( records.Count > 0 ) _records.Put( json, records[0] );
+				}
+				catch ( Exception )
+				{
+				}
+			}
+		}
+		if ( _records.Contains( json ) ) Remember( path );
+	}
+
+	void Remember( string path )
+	{
+		if ( !_retire.Contains( path ) ) _retire.Add( path );
+		var sidecar = path.EndsWith( ".rec" ) ? null : path + ".rec";
+		if ( sidecar is not null && !_retire.Contains( sidecar ) ) _retire.Add( sidecar );
+	}
+
+	static bool SkipFolder( string folder ) =>
+		folder == "superuser/windows" || folder == "superuser/logs" || folder == "superuser/audit" || folder == "superuser/chat"
+		|| folder == "superuser/backups" || folder == "superuser/damaged" || folder == "superuser/screenshots";
+
+	static List<string> DiskList( string folder, bool directories )
+	{
+		if ( !FileSystem.Data.DirectoryExists( folder ) ) return new List<string>();
+		var found = directories ? FileSystem.Data.FindDirectory( folder, "*", false ) : FileSystem.Data.FindFile( folder, "*", false );
+		var names = new List<string>();
+		foreach ( var name in found )
+		{
+			if ( name == "store.db" || name == "store.db.bak" || name == "store.db.new" ) continue;
+			names.Add( name );
+		}
+		return names;
+	}
+
+	void Retire( string path )
+	{
+		DeleteFile( path );
+		DeleteFile( path + ".rec" );
+	}
+
+	static bool DeleteFile( string path )
+	{
+		try
+		{
+			if ( FileSystem.Data.FileExists( path ) ) FileSystem.Data.DeleteFile( path );
+			return !FileSystem.Data.FileExists( path );
 		}
 		catch ( Exception )
 		{

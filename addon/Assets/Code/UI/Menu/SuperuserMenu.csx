@@ -43,7 +43,7 @@ public sealed class SuperuserMenu : PanelComponent
 	/// <summary>Makes this machine's menu object when it has none and returns it (null in the editor's scene). Searches the scene: keep what it returns.</summary>
 	public static GameObject Ensure( Scene scene )
 	{
-		if ( scene is null || scene.IsEditor ) return null;
+		if ( SuperuserHost.IsEditing( scene ) ) return null;
 		foreach ( var menu in scene.GetAllComponents<SuperuserMenu>() )
 			if ( menu.IsValid() ) return menu.GameObject;
 		var holder = scene.CreateObject( true );

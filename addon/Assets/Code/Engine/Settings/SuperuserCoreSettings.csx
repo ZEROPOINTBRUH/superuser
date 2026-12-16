@@ -18,6 +18,12 @@ public static class SuperuserCoreSettings
 	/// <summary>How banned players appeal: a link or a sentence shown on the ban screen under the punishment ID; empty for none.</summary>
 	public const string Appeal = "moderation.appeal";
 
+	/// <summary>Optional ban screen. Tokens: {reason} {until} {id} {appeal}. Empty uses the built-in sentences.</summary>
+	public const string BanJoin = "moderation.ban_join";
+
+	/// <summary>off, anonymous or named. Live chat line after a successful staff command.</summary>
+	public const string StaffEcho = "moderation.staff_echo";
+
 	/// <summary>Days of audit log kept before older days are deleted.</summary>
 	public const string AuditRetention = "audit.retention_days";
 
@@ -58,6 +64,12 @@ public static class SuperuserCoreSettings
 		var appeal = new SuperuserSettingDefinition( ModerationModule, Appeal, "text", "", 0, 0, "", "Moderation", SuperuserSettingDefinition.SharedSection,
 			"How to appeal a ban", "Shown to banned players under their punishment ID: a link (a Discord invite, a forum) or a sentence. Empty: they are told to quote the ID if they contact staff.", false ).ForOwners();
 		state.Settings.Registry.Declare( appeal, state.Data.Settings );
+		var join = new SuperuserSettingDefinition( ModerationModule, BanJoin, "text", "", 0, 0, "", "Moderation", SuperuserSettingDefinition.SharedSection,
+			"Ban join message", "Shown when a banned player is refused. Tokens: {reason} {until} {id} {appeal}. Empty uses the built-in sentences.", false ).ForOwners();
+		state.Settings.Registry.Declare( join, state.Data.Settings );
+		var echo = new SuperuserSettingDefinition( ModerationModule, StaffEcho, "choice", "off", 0, 0, "off,anonymous,named", "Moderation", SuperuserSettingDefinition.SharedSection,
+			"Staff action echo", "After a successful staff command: off, a line that hides who did it, or a line that names them.", false ).ForOwners();
+		state.Settings.Registry.Declare( echo, state.Data.Settings );
 		var chat = new SuperuserSettingDefinition( AlertsModule, AlertsChat, "bool", "true", 0, 0, "", "Alerts", SuperuserSettingDefinition.SharedSection,
 			"Staff chat alerts", "Send Superuser alerts and status notices (CAnticheat alerts, join alerts, save confirmations) to staff chat. Turn off to keep chat quiet and check them in the menu and logs instead.", false );
 		state.Settings.Registry.Declare( chat, state.Data.Settings );

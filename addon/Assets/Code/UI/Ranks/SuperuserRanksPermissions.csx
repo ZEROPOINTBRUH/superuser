@@ -82,7 +82,11 @@ public sealed class SuperuserRanksPermissions : Sandbox.UI.Panel
 		row.Key = permission.Key;
 		row.Cells.Add( permission.Key );
 		row.Cells.Add( Words( effect ) );
-		row.Tips.Add( permission.Description );
+		var tip = permission.Description ?? "";
+		var about = permission.Title ?? "";
+		if ( !string.IsNullOrEmpty( permission.Category ) ) about = about == "" ? permission.Category : permission.Category + " — " + about;
+		if ( about != "" ) tip = tip == "" ? about : about + "\n" + tip;
+		row.Tips.Add( tip );
 		row.Tones.Add( "" );
 		row.Tones.Add( effect == "allow" ? "ok" : effect == "deny" ? "error" : "muted" );
 		return row;

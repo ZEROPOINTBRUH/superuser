@@ -30,6 +30,8 @@ public sealed class SuperuserBufferedStore : SuperuserStore
 		if ( problem is not null ) throw new Exception( problem );
 		_settings.Load( _disk, Root + "config.json", _memory );
 		Documents( false );
+		problem = _disk.MigrateRecords();
+		if ( problem is not null ) throw new Exception( problem );
 	}
 
 	public void Import( SuperuserSeenBook book, long now )

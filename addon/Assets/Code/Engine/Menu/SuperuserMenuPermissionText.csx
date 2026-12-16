@@ -11,7 +11,7 @@ public static class SuperuserMenuPermissionText
 			case "admin.players.kick": return "Remove a player from the server.";
 			case "admin.players.warn": return "Warn a player; warnings add up to the escalation rules.";
 			case "admin.players.note": return "Leave staff notes on players.";
-			case "admin.players.gag": return "Stop a player's voice reaching anyone.";
+			case "admin.players.gag": return "Stop a player's voice and drop their public chat.";
 			case "admin.players.ungag": return "Lift a player's gag.";
 			case "admin.players.ban": return "Ban players, online or not.";
 			case "admin.players.unban": return "Lift bans.";

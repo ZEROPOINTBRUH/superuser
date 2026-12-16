@@ -29,8 +29,9 @@ public sealed class SuperuserGameplayLimits
 		Superuser.Setting( Bypass, "bool", "false", 0, 0, "", group, "settings", "Bypass rank limits", "Ignore Gameplay counts, rates, dupe and scale caps. Sandbox server limits still apply. Set those at the highest allowance needed.", false );
 		for ( int i = 0; i < Keys.Length; i++ )
 		{
-			var initial = i == SuperuserGameplayBudget.Ropes ? "32" : i == SuperuserGameplayBudget.Buttons ? "32" : "-1";
-			Superuser.Setting( Keys[i], "integer", initial, -1, 8192, "", group, "settings", "Max " + Names[i], "Per player. -1 adds no rank cap; 0 allows none. Buttons also use prop slots. Sandbox limits still apply.", false );
+			var initial = DefaultCount( i );
+			Superuser.Setting( Keys[i], "integer", initial, 0, 8192, "", group, "settings", "Max " + Names[i],
+				"Per player. This number is the saved cap even when Sandbox has no matching limit. 0 allows none. Buttons also use prop slots. Sandbox limits still apply.", false );
 		}
 		Superuser.Setting( Dupe, "integer", "128", 0, MaxBatch, "", group, "settings", "Max objects per dupe", "Includes nested objects. Zero disables pastes.", false );
 		Superuser.Setting( PlayerScale, "number", "2", 1, 100, "", group, "settings", "Max player scale", "Largest scale on any axis. 1 is normal size.", false );
@@ -40,15 +41,30 @@ public sealed class SuperuserGameplayLimits
 		Rate( ButtonRate, "Buttons", "4" );
 	}
 
-	static void Rate( string key, string title, string initial )
+	// Saved counts used when the server has no live limit to read. Props, NPCs, vehicles and lights match Sandbox's own.
+	static string DefaultCount( int kind )
 	{
-		Superuser.Setting( key, "integer", initial, -1, 128, "", "Rank limits", "settings", title + " per second", "Per player, including dupes. Allows a burst of one second. -1 unlimited, 0 disabled.", false );
+		if ( kind == SuperuserGameplayBudget.Buttons || kind == SuperuserGameplayBudget.Ropes ) return "32";
+		if ( kind == SuperuserGameplayBudget.Npcs ) return "10";
+		if ( kind == SuperuserGameplayBudget.Vehicles ) return "4";
+		if ( kind == SuperuserGameplayBudget.Lights ) return "8";
+		return "200";
 	}
 
-	public static bool Allowed( string key, Connection player ) => Superuser.SettingBoolFor( key, player ) || Superuser.SettingBoolFor( BypassRules, player );
+	static void Rate( string key, string title, string initial )
+	{
+		Superuser.Setting( key, "integer", initial, 0, 128, "", "Rank limits", "settings", title + " per second", "Per player, including dupes. How many they may place in a one-second burst. 0 stops them.", false );
+	}
+
+	public static bool Allowed( string key, Connection player )
+	{
+		if ( key is not null && key.StartsWith( "gameplay.spawn_" ) && !Superuser.SettingBool( "gameplay.enforce_spawns" ) ) return true;
+		return Superuser.SettingBoolFor( key, player ) || Superuser.SettingBoolFor( BypassRules, player );
+	}
 
 	public static bool ToolAllowed( Connection player, string name )
 	{
+		if ( !Superuser.SettingBool( "gameplay.enforce_tools" ) ) return true;
 		if ( Superuser.SettingBoolFor( BypassRules, player ) ) return true;
 		return SuperuserGameplayNames.Allows( name, Superuser.SettingFor( SuperuserGameplaySettings.ToolsAllowed, player ), Superuser.SettingFor( SuperuserGameplaySettings.ToolsDenied, player ) );
 	}

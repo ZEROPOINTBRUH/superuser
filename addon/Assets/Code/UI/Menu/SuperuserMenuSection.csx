@@ -25,6 +25,16 @@ public class SuperuserMenuSection
 	/// </summary>
 	public virtual int Order() => 100;
 
+	/// <summary>Rail heading. Built-in bands: Play, Moderation, Server, Modules.</summary>
+	public virtual string RailGroup()
+	{
+		var order = Order();
+		if ( order < 20 ) return "Play";
+		if ( order < 40 ) return "Moderation";
+		if ( order < 60 ) return "Server";
+		return "Modules";
+	}
+
 	/// <summary>
 	/// The permission key it needs (e.g. <c>admin.bans.view</c>), or several separated by '|' of which any one will do
 	/// (at most 8); "" shows it to every admin.

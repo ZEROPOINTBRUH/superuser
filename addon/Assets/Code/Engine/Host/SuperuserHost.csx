@@ -7,7 +7,7 @@
 /// game leaves and another player takes over (host migration): the host keeps a <see cref="SuperuserHandoff"/> for that,
 /// and the new host's Superuser runs on what it carried (<see cref="OnBecameHost"/>).
 /// </summary>
-public sealed class SuperuserHost : Component, Component.IDamageable.IEvents, Component.INetworkListener
+public sealed class SuperuserHost : Component, Component.IDamageable.IEvents, Component.INetworkListener, IChatEvent
 {
 	/// <summary>Online players' ranks: {"players":[{"steamId","rank","immunity"}]}.</summary>
 	[Sync( SyncFlags.FromHost )] public string Ranks { get; set; } = "";
@@ -49,6 +49,9 @@ public sealed class SuperuserHost : Component, Component.IDamageable.IEvents, Co
 
 	/// <summary>Whether this machine is the host (or playing alone).</summary>
 	public static bool IsHostMachine() => !Networking.IsActive || Networking.IsHost;
+
+	/// <summary>Arranging the scene in the editor. Play, including play started from the editor, is not editing.</summary>
+	public static bool IsEditing( Scene scene ) => scene is null || (scene.IsEditor && !Game.IsPlaying);
 
 	protected override void OnUpdate()
 	{
@@ -120,6 +123,24 @@ public sealed class SuperuserHost : Component, Component.IDamageable.IEvents, Co
 	/// snapshot. Superuser starts over on what that host handed over (a state already begun here, on this machine's
 	/// own data while the snapshot loaded, is stopped first).
 	/// </summary>
+	public bool AcceptConnection( Connection channel, ref string reason )
+	{
+		if ( _state is null || !_state.IsReady || channel is null ) return true;
+		var banned = _state.Refusal( Adapter, channel );
+		if ( banned is not null )
+		{
+			reason = banned;
+			return false;
+		}
+
+		var cap = Networking.MaxPlayers;
+		if ( cap <= 0 || Connection.All.Count < cap ) return true;
+		var id = channel.SteamId.ToString();
+		if ( _state.Has( id, "playercommands.map" ) ) return true;
+		reason = "The server is full.";
+		return false;
+	}
+
 	public void OnBecameHost( Connection previousHost )
 	{
 		_tookOver = true;
@@ -350,6 +371,51 @@ public sealed class SuperuserHost : Component, Component.IDamageable.IEvents, Co
 	public void OnDisconnected( Connection channel )
 	{
 		if ( _state is not null ) _state.Disconnected( this, channel );
+	}
+
+	/// <summary>
+	/// Public chat stays the game's box. A gagged player's line is dropped here, and every other line is kept for Logs.
+	/// </summary>
+	public void OnChatMessage( ChatMessageEvent e )
+	{
+		if ( !IsHostMachine() || e is null || e.Suppress || _state is null ) return;
+		var sender = e.Sender;
+		var who = sender is null ? "Server" : (sender.DisplayName ?? "Player");
+		var text = e.Message ?? "";
+		if ( sender is not null && OpensMenu( text ) && _state.IsStaff( sender.SteamId.ToString() ) )
+		{
+			e.Suppress = true;
+			if ( Connection.Local is not null && Connection.Local.Id == sender.Id ) SuperuserMenu.OpenIn( Scene );
+			else using ( Rpc.FilterInclude( sender ) ) ShowMenu();
+			return;
+		}
+		if ( sender is not null && _state.Data.Ledger.Active( sender.SteamId.ToString(), SuperuserModerationKind.VoiceGag, SuperuserHostState.Now() ) is not null )
+		{
+			e.Suppress = true;
+			SuperuserActivityLog.Write( "chat", who + " (gagged, hidden): " + text );
+			_state.Notify( this, sender, "You are gagged. That message was not sent." );
+			return;
+		}
+
+		SuperuserActivityLog.Write( "chat", who + ": " + text );
+	}
+
+	/// <summary>Staff typed !menu or /menu in chat. Opens the admin menu on their machine and keeps the line out of chat.</summary>
+	[Rpc.Broadcast( NetFlags.HostOnly | NetFlags.Reliable )]
+	public void ShowMenu()
+	{
+		if ( !FromHost() ) return;
+		SuperuserMenu.OpenIn( Scene );
+	}
+
+	static bool OpensMenu( string text )
+	{
+		var line = (text ?? "").Trim();
+		if ( line.Length < 2 || (line[0] != '!' && line[0] != '/') ) return false;
+		line = line.Substring( 1 ).TrimStart();
+		var space = line.IndexOf( ' ' );
+		var word = space < 0 ? line : line.Substring( 0, space );
+		return word.ToLowerInvariant() == "menu";
 	}
 
 	/// <summary>The Superuser object in a scene (not one being destroyed), or null.</summary>

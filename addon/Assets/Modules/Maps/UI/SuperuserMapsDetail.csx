@@ -71,7 +71,7 @@ public sealed class SuperuserMapsDetail : Sandbox.UI.Panel
 		}
 
 		_change.Text = SuperuserLocale.Text( current ? "Restart" : "Change map" );
-		_change.SetEnabled( false, SuperuserLocale.Text( SuperuserMapsLists.NoMapLoads ) );
+		_change.SetEnabled( !busy, busy ? SuperuserLocale.Text( "A map change is already under way." ) : "" );
 		_favourite.SetClass( "hidden", !mayFavourite );
 		_favourite.Text = SuperuserLocale.Text( favourite ? "Unfavourite" : "Favourite" );
 		_favourite.Tooltip = (favourite ? "/unfavouritemap " : "/favouritemap ") + map.Ident;

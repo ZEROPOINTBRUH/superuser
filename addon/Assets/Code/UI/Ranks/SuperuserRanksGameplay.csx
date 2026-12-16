@@ -10,6 +10,9 @@ public sealed class SuperuserRanksGameplay : Sandbox.UI.Panel
 	string _rank = "";
 	string _typed = "";
 	int _version = -1;
+	string _resolvedValue = "";
+	string _resolvedSource = "";
+	string _resolvedOwn;
 
 	public SuperuserRanksGameplay( SuperuserRanksContext context )
 	{
@@ -24,7 +27,7 @@ public sealed class SuperuserRanksGameplay : Sandbox.UI.Panel
 		_scope.Set( "all", false );
 		System.Action<string> filter = value => { _version = -1; };
 		_scope.Changed = filter;
-		AddChild( new Sandbox.UI.Label( SuperuserLocale.Text( "Select a rule to override it. Inherited values follow the server, not parent ranks." ) ) ).AddClass( "ranks-note" );
+		AddChild( new Sandbox.UI.Label( SuperuserLocale.Text( "Select a rule to override it. A rank uses its own number, then its parent ranks, then the server's saved default." ) ) ).AddClass( "ranks-note" );
 		_table = AddChild( new SuperuserTable() );
 		_table.AddColumn( SuperuserLocale.Text( "Rule" ), 0f, true, false );
 		_table.AddColumn( SuperuserLocale.Text( "Group" ), 126f, true, false );
@@ -39,7 +42,7 @@ public sealed class SuperuserRanksGameplay : Sandbox.UI.Panel
 	public static bool IsRule( SuperuserMenuSetting setting )
 	{
 		var key = setting.Key;
-		if ( key.StartsWith( "gameplay." ) ) return key != "gameplay.game_speed" && key != "gameplay.equal_rank_may_act";
+		if ( key.StartsWith( "gameplay." ) ) return key != "gameplay.game_speed" && key != "gameplay.equal_rank_may_act" && key != "gameplay.defaults_revision";
 		return setting.Kind == "list" && SuperuserSettingDefinition.IsBlocklist( key );
 	}
 
@@ -95,24 +98,68 @@ public sealed class SuperuserRanksGameplay : Sandbox.UI.Panel
 		foreach ( SuperuserMenuSetting setting in data.Settings() )
 		{
 			if ( !IsRule( setting ) ) continue;
-			var value = setting.Override( _rank );
-			if ( own && value is null ) continue;
+			Resolve( rank, setting );
+			if ( own && _resolvedOwn is null ) continue;
 			var row = new SuperuserTableRow();
 			row.Key = setting.Key;
 			row.Cells.Add( SuperuserLocale.Text( setting.Title ) );
 			row.Cells.Add( SuperuserLocale.Text( setting.Key.StartsWith( "propprotection." ) ? "Prop Protection" : setting.Group ) );
-			row.Cells.Add( Display( value ?? setting.Value ) );
-			row.Cells.Add( SuperuserLocale.Text( value is null ? "Inherited" : "Override" ) );
+			row.Cells.Add( Display( _resolvedValue ) );
+			row.Cells.Add( SuperuserLocale.Text( _resolvedSource ) );
 			row.Tones.Add( "" );
 			row.Tones.Add( "muted" );
 			row.Tones.Add( "" );
-			row.Tones.Add( value is null ? "muted" : "ok" );
+			row.Tones.Add( _resolvedOwn is null ? "muted" : "ok" );
 			row.Tips.Add( SuperuserLocale.Text( setting.Description ) );
 			row.Tips.Add( setting.Key );
 			row.Tips.Add( row.Cells[2] );
 			row.Tips.Add( SuperuserLocale.Text( "Server" ) + ": " + Display( setting.Value ) );
 			_rows.Add( row );
 		}
+	}
+
+	void Resolve( SuperuserMenuRank rank, SuperuserMenuSetting setting )
+	{
+		_resolvedOwn = setting.Override( rank.Id );
+		_resolvedValue = Effective( _context, rank, setting );
+		_resolvedSource = Source( _context, rank, setting );
+	}
+
+	/// <summary>This rank's override, else the nearest parent's, else the server value.</summary>
+	public static string Effective( SuperuserRanksContext context, SuperuserMenuRank rank, SuperuserMenuSetting setting )
+	{
+		var own = setting.Override( rank.Id );
+		if ( own is not null ) return own;
+		var hit = ParentHit( context, rank, setting, 0 );
+		if ( hit is null ) return setting.Value;
+		var cut = hit.IndexOf( '\u001f' );
+		return cut < 0 ? hit : hit.Substring( 0, cut );
+	}
+
+	/// <summary>Override, From &lt;parent&gt;, or Server.</summary>
+	public static string Source( SuperuserRanksContext context, SuperuserMenuRank rank, SuperuserMenuSetting setting )
+	{
+		if ( setting.Override( rank.Id ) is not null ) return "Override";
+		var hit = ParentHit( context, rank, setting, 0 );
+		if ( hit is null ) return "Server";
+		var cut = hit.IndexOf( '\u001f' );
+		return "From " + (cut < 0 ? "" : hit.Substring( cut + 1 ));
+	}
+
+	static string ParentHit( SuperuserRanksContext context, SuperuserMenuRank rank, SuperuserMenuSetting setting, int depth )
+	{
+		if ( rank is null || depth > 8 ) return null;
+		for ( var i = 0; i < rank.Parents.Count; i++ )
+		{
+			var parent = context.Find( rank.Parents[i] );
+			if ( parent is null ) continue;
+			var value = setting.Override( parent.Id );
+			if ( value is not null ) return value + "\u001f" + SuperuserRanksRules.Title( parent );
+			var deeper = ParentHit( context, parent, setting, depth + 1 );
+			if ( deeper is not null ) return deeper;
+		}
+
+		return null;
 	}
 
 	public static string Display( string value )

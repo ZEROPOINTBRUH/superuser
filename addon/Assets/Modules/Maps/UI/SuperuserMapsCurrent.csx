@@ -59,13 +59,14 @@ public sealed class SuperuserMapsCurrent : Sandbox.UI.Panel
 		_status.Text = stage == "checking" ? $"Checking {title} on sbox.game"
 			: stage == "counting" ? (restart ? $"Restarting in {left} s" : $"Changing to {title} in {left} s")
 			: stage == "loading" ? (restart ? "Restarting now" : $"Loading {title}")
-			: refusal != "" ? refusal : SuperuserLocale.Text( "Can't change maps on this Sandbox version" );
+			: refusal != "" ? refusal : "";
 		_status.SetClass( "amber", stage != "" );
 		_status.SetClass( "red", stage == "" && refusal != "" );
 		if ( stage == "counting" && seen.ChangeBy != "" ) _status.Tooltip = "Asked by " + seen.ChangeBy;
-		else _status.Tooltip = stage == "" && refusal == "" ? SuperuserLocale.Text( SuperuserMapsLists.NoMapLoads ) : "";
+		else _status.Tooltip = "";
 		_cancel.SetClass( "hidden", (stage != "checking" && stage != "counting") || !seen.Countdown );
-		_restart.SetEnabled( false, SuperuserLocale.Text( SuperuserMapsLists.NoMapLoads ) );
+		var busy = stage != "";
+		_restart.SetEnabled( !busy, busy ? SuperuserLocale.Text( "A map change is already under way." ) : "" );
 	}
 
 	/// <summary>Lets go of the thumbnail (the page closed).</summary>

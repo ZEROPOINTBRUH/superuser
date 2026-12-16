@@ -28,10 +28,11 @@ public sealed class SuperuserRanksRule : Sandbox.UI.Panel
 		StyleSheet.Load( "/Code/UI/Ranks/SuperuserRanks.scss" );
 		AddClass( "ranks-rule" );
 		var own = setting.Override( rank );
-		var value = own ?? setting.Value;
+		var rankRow = context.Find( rank );
+		var value = rankRow is null ? (own ?? setting.Value) : SuperuserRanksGameplay.Effective( context, rankRow, setting );
 		AddChild( new Sandbox.UI.Label( SuperuserLocale.Text( setting.Description ) ) ).AddClass( "modal-text" );
-		var source = SuperuserLocale.Text( own is null ? "Inherited from server" : "Override · Server value" );
-		AddChild( new Sandbox.UI.Label( source + ": " + SuperuserRanksGameplay.Display( setting.Value ) ) ).AddClass( "ranks-note" );
+		var source = SuperuserLocale.Text( rankRow is null ? "Server" : SuperuserRanksGameplay.Source( context, rankRow, setting ) );
+		AddChild( new Sandbox.UI.Label( source + " · " + SuperuserLocale.Text( "Server" ) + ": " + SuperuserRanksGameplay.Display( setting.Value ) ) ).AddClass( "ranks-note" );
 		if ( setting.Kind == "bool" )
 		{
 			_boolean = AddChild( new SuperuserSegmented() );

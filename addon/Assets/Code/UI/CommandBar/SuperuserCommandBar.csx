@@ -35,7 +35,7 @@ public sealed class SuperuserCommandBar : PanelComponent
 	/// <summary>Makes this machine's command bar object when it has none and returns it (null in the editor's scene). Searches the scene: keep what it returns.</summary>
 	public static GameObject Ensure( Scene scene )
 	{
-		if ( scene is null || scene.IsEditor ) return null;
+		if ( SuperuserHost.IsEditing( scene ) ) return null;
 		foreach ( var bar in scene.GetAllComponents<SuperuserCommandBar>() )
 			if ( bar.IsValid() ) return bar.GameObject;
 		var holder = scene.CreateObject( true );

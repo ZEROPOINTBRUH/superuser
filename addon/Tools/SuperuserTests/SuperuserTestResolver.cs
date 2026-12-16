@@ -77,16 +77,15 @@ sealed class SuperuserTestResolver : IResolver
 		}
 
 		// s&box redirects StringBuilder to its safe builder while that is registered
-		var safeBuilder = sandboxSystem.GetType( "Sandbox.Internal.SafeStringBuilder" );
-		if ( safeBuilder is not null )
-		{
-			_catalog.Add( safeBuilder );
-			_names["StringBuilder"] = safeBuilder;
-			_names["System.Text.StringBuilder"] = safeBuilder;
-		}
+		var safeBuilder = sandboxSystem.GetType( "Sandbox.Internal.SafeStringBuilder" ) ?? typeof( System.Text.StringBuilder );
+		_catalog.Add( safeBuilder );
+		_names["StringBuilder"] = safeBuilder;
+		_names["System.Text.StringBuilder"] = safeBuilder;
 	}
 
-	public Type ResolveType( string name ) => _names.GetValueOrDefault( name );
+	public Type ResolveType( string name, ResolveFilter filter ) => _names.GetValueOrDefault( name );
+
+	public Type ResolveTypeFallback( string name, ResolveFilter filter ) => null;
 
 	public void GetMembers( Type type, List<MemberInfo> members )
 	{

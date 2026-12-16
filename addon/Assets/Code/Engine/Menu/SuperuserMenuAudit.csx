@@ -220,7 +220,7 @@ public sealed class SuperuserMenuAudit
 	/// <summary>One page of the audit log for <paramref name="actor"/>, newest first: {"ok","count","pages","items"}.</summary>
 	public JsonObject Answer( SuperuserHostState state, string actor, SuperuserMenuRequest request )
 	{
-		if ( request.List != "audit" ) return SuperuserMenuJson.Failed( $"There is no '{request.List}' log." );
+		if ( request.List != "audit" ) return Activity( request );
 		var all = state.Has( actor, SuperuserPermissions.AuditRead );
 		var matches = new List<SuperuserAuditEntry>();
 		foreach ( var entry in _entries )
@@ -236,6 +236,20 @@ public sealed class SuperuserMenuAudit
 		var answer = SuperuserMenuJson.Page( items, matches.Count );
 		answer["loading"] = JsonValue.Create( IsLoading );
 		return answer;
+	}
+
+	static JsonObject Activity( SuperuserMenuRequest request )
+	{
+		var lines = SuperuserActivityLog.Lines( request.List );
+		var items = new JsonArray();
+		var first = SuperuserMenuJson.First( lines.Count, request.Page );
+		for ( var i = lines.Count - 1 - first; i >= 0 && items.Count < SuperuserMenuHost.PageSize; i-- )
+		{
+			var json = new JsonObject();
+			json["text"] = JsonValue.Create( lines[i] );
+			items.Add( json );
+		}
+		return SuperuserMenuJson.Page( items, lines.Count );
 	}
 
 	static bool Matches( SuperuserHostState state, SuperuserAuditEntry entry, SuperuserMenuRequest request )

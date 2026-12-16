@@ -63,7 +63,14 @@ public static class SuperuserMotdMarkup
 		return Fill( text ?? "", player, players ).Replace( "**", "" ).Replace( "[/]", "" );
 	}
 
-	static string Fill( string text, string player, string players ) => text.Replace( "{player}", player ?? "" ).Replace( "{players}", players ?? "" );
+	/// <summary>Fills {player}, {name}, {players}, {hostname} and {map}. The same tokens work in the visual message, a page address and HTML.</summary>
+	public static string Tokens( string text, string player, string players, string hostname, string map )
+	{
+		return (text ?? "").Replace( "{player}", player ?? "" ).Replace( "{name}", player ?? "" ).Replace( "{players}", players ?? "" )
+			.Replace( "{hostname}", hostname ?? "" ).Replace( "{map}", map ?? "" );
+	}
+
+	static string Fill( string text, string player, string players ) => Tokens( text, player, players, "", "" );
 
 	// The colour of a [#rrggbb] at <paramref name="at"/>, or ""
 	static string Colour( string text, int at )

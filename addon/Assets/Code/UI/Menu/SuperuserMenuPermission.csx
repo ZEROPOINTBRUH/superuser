@@ -13,6 +13,12 @@ public sealed class SuperuserMenuPermission
 	/// <summary>The module that registered it; "" for Superuser's own.</summary>
 	public string Module { get; set; } = "";
 
+	/// <summary>Group label from the host ("Players", "Chat").</summary>
+	public string Category { get; set; } = "";
+
+	/// <summary>Short title from the host, when it has one.</summary>
+	public string Title { get; set; } = "";
+
 	/// <summary>
 	/// For the rank asked about: "allow" or "deny" set on the rank itself, "allow:&lt;rank&gt;" or "deny:&lt;rank&gt;"
 	/// through a rank it inherits (a deny anywhere wins), "" when nothing grants it.

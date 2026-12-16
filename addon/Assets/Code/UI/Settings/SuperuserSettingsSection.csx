@@ -146,14 +146,27 @@ public sealed class SuperuserSettingsSection : SuperuserMenuSection
 		_groups.Clear();
 		_shown.Clear();
 		_rows.Clear();
-		for ( int i = 0; i < settings.Count && i < MostSettings; i++ )
-		{
-			var setting = settings[i];
-			if ( setting.Section != "settings" ) continue;
-			var group = Group( setting.Group != "" ? setting.Group : "Server", setting.Key );
-			_shown.Add( setting );
-			_rows.Add( SuperuserMenuSettingRow.Make( setting, group ) );
-		}
+		for ( int band = 0; band < 4; band++ )
+			for ( int i = 0; i < settings.Count && i < MostSettings; i++ )
+			{
+				var setting = settings[i];
+				if ( setting.Section != "settings" || Band( setting.Key ) != band ) continue;
+				var title = setting.Group != "" ? setting.Group : "Server";
+				if ( band == 0 && !title.StartsWith( "Sandbox" ) ) title = SuperuserLocale.Text( "Sandbox" ) + ": " + title;
+				var group = Group( title, setting.Key );
+				_shown.Add( setting );
+				_rows.Add( SuperuserMenuSettingRow.Make( setting, group ) );
+			}
+	}
+
+	// Sandbox engine, then protection, then gameplay defaults, then the rest. Checks stay on their module page.
+	static int Band( string key )
+	{
+		key = key ?? "";
+		if ( key.StartsWith( "sandbox." ) ) return 0;
+		if ( key.StartsWith( "propprotection." ) ) return 1;
+		if ( key.StartsWith( "gameplay." ) ) return 2;
+		return 3;
 	}
 
 	SuperuserPropertySection Group( string title, string key )

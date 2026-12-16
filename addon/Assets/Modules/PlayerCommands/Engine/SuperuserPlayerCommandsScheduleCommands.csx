@@ -18,14 +18,15 @@ public static class SuperuserPlayerCommandsScheduleCommands
 		var detail = Superuser.HasArg( "detail" ) ? Superuser.ArgText( "detail" ).Trim() : "";
 		var now = SuperuserUtc.Seconds( DateTime.UtcNow );
 		var seconds = SuperuserPlayerCommandsWhen.SecondsFrom( when, now );
-		if ( kind != SuperuserPlayerCommandsTask.Announce )
-		{
-			Superuser.Refuse( "failed", SuperuserPlayerCommandsServer.NoMapLoads );
-			return;
-		}
-
-		var problem = seconds < 0 ? $"'{when}' isn't a time: give a length such as 10m or 2h, or a time of day in UTC such as 21:40 (at most a week ahead)."
-			: detail == "" || detail.Length > SuperuserPlayerCommandsWorld.MaximumAnnouncement ? $"Give the announcement after the time, 1 to {SuperuserPlayerCommandsWorld.MaximumAnnouncement} characters." : null;
+		string problem = null;
+		if ( seconds < 0 ) problem = $"'{when}' isn't a time: give a length such as 10m or 2h, or a time of day in UTC such as 21:40 (at most a week ahead).";
+		else if ( kind == SuperuserPlayerCommandsTask.Announce && (detail == "" || detail.Length > SuperuserPlayerCommandsWorld.MaximumAnnouncement) )
+			problem = $"Give the announcement after the time, 1 to {SuperuserPlayerCommandsWorld.MaximumAnnouncement} characters.";
+		else if ( kind == SuperuserPlayerCommandsTask.Map && !SuperuserMapsLists.IsIdent( detail.ToLowerInvariant() ) )
+			problem = "A scheduled map change needs a package ident, such as facepunch.construct.";
+		if ( kind == SuperuserPlayerCommandsTask.Map ) detail = detail.ToLowerInvariant();
+		else if ( kind == SuperuserPlayerCommandsTask.Restart && detail != "" )
+			problem = "A scheduled restart doesn't take a map.";
 		if ( problem is not null )
 		{
 			Superuser.Refuse( "invalid", problem );

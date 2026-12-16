@@ -77,6 +77,7 @@ public static class SuperuserPunishActions
 			{
 				case "limit": return Limit( state, first, second, third );
 				case "expiry": return Expiry( state, first );
+				case "template": return Template( state, first, second, third );
 			}
 
 			return Escalation( state, first, second, third );
@@ -85,6 +86,29 @@ public static class SuperuserPunishActions
 		{
 			return SuperuserCommandResult.Refused( "invalid", e.Message );
 		}
+	}
+
+	static SuperuserCommandResult Template( SuperuserHostState state, string action, string id, string detail )
+	{
+		id = (id ?? "").Trim().ToLowerInvariant();
+		if ( action == "remove" )
+		{
+			var settings = state.Data.Punishment;
+			if ( settings.Template( id ) is null ) return SuperuserCommandResult.Refused( "notfound", $"There is no template '{id}'." );
+			var refused = Save( state, SuperuserPunishmentEdit.WithTemplate( settings, new SuperuserPunishmentTemplate( id, "removed", 0 ), false ) );
+			if ( refused is not null ) return refused;
+			return SuperuserCommandResult.Success( $"Removed template {id}." );
+		}
+
+		if ( action != "add" ) return SuperuserCommandResult.Refused( "invalid", "Usage: /punishment template add <id> <days|reason|kick> or /punishment template remove <id>." );
+		var parts = (detail ?? "").Split( '|' );
+		if ( parts.Length < 3 ) return SuperuserCommandResult.Refused( "invalid", "Add a template as days|reason|kick or days|reason|ban 1d." );
+		var days = SuperuserArgumentParser.IsInteger( parts[0] ) ? (int)SuperuserArgumentParser.ReadInteger( parts[0] ) : -1;
+		var stepParts = parts[2].Trim().Split( ' ' );
+		var step = SuperuserPunishmentEdit.ParseStep( stepParts[0], stepParts.Length > 1 ? stepParts[1] : "" );
+		var template = new SuperuserPunishmentTemplate( id, parts[1].Trim(), days ).Then( step );
+		var saved = Save( state, SuperuserPunishmentEdit.WithTemplate( state.Data.Punishment, template, true ) );
+		return saved ?? SuperuserCommandResult.Success( $"Added template {id}." );
 	}
 
 	static SuperuserCommandResult Limit( SuperuserHostState state, string rank, string noun, string length )

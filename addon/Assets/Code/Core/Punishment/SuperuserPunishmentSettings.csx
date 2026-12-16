@@ -16,6 +16,14 @@ public sealed class SuperuserPunishmentSettings
 		Warnings = warnings;
 	}
 
+	public bool RemoveTemplate( string id )
+	{
+		var existing = Template( id );
+		if ( existing is null ) return false;
+		_templates.Remove( existing );
+		return true;
+	}
+
 	public void AddTemplate( SuperuserPunishmentTemplate template )
 	{
 		if ( template is null || template.StepCount == 0 ) throw new Exception( "A template needs at least one step." );

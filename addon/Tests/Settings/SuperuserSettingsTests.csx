@@ -54,8 +54,8 @@ public static class SuperuserSettingsTests
 		var owners = new SuperuserOwners();
 		owners.Add( Owner );
 		var resolver = new SuperuserRankResolver( ranks, owners, SuperuserPermissions.All(), false );
-		Check( failures, "a rank's override reaches its own players only, owners first", string.Join( ",", resolver.SettingRanks( Moderator ) ) == "moderator"
-			&& string.Join( ",", resolver.SettingRanks( Plain ) ) == "player" && string.Join( ",", resolver.SettingRanks( Owner ) ) == "owner,admin" );
+		Check( failures, "a rank uses its own override, then its parents, owners first", string.Join( ",", resolver.SettingRanks( Moderator ) ) == "moderator,player"
+			&& string.Join( ",", resolver.SettingRanks( Plain ) ) == "player" && string.Join( ",", resolver.SettingRanks( Owner ) ) == "owner,admin,moderator,player" );
 		var tiny = new SuperuserSettingDefinition( "example", "example.tiny", "number", "0.5", -1, 1, "", "", "", "Tiny", "", false );
 		var big = new SuperuserSettingDefinition( "example", "example.big", "integer", "0", -999999999999999, 999999999999999, "", "", "", "Big", "", false );
 		Check( failures, "canonical numbers read back", RoundTrips( tiny, "0.00001" ) && RoundTrips( tiny, "-0.5" ) && RoundTrips( tiny, "0.3" )

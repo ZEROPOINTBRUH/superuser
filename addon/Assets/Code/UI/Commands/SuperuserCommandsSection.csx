@@ -180,7 +180,9 @@ public sealed class SuperuserCommandsSection : SuperuserMenuSection
 			var row = _rows[_pageNames.Count];
 			_rowTitles[_pageNames.Count].Text = SuperuserCommandLine.Title( command.Name );
 			_rowTexts[_pageNames.Count].Text = command.Description;
-			row.Tooltip = "/" + command.Syntax();
+			var tip = "/" + command.Syntax();
+			if ( command.Aliases.Count > 0 ) tip += "  ·  /" + string.Join( "  /", command.Aliases );
+			row.Tooltip = tip;
 			row.SetClass( "selected", command.Name == _selected );
 			row.Parent = _list;
 			_pageNames.Add( command.Name );

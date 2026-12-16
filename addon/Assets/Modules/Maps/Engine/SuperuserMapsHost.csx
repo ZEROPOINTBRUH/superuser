@@ -63,7 +63,36 @@ public sealed class SuperuserMapsHost
 	{
 		if ( !Allowed( net, caller, true ) ) return;
 		Watch( caller );
-		net.SendRefusal( caller, SuperuserMapsLists.NoMapLoads );
+		if ( _change.Stage != "" )
+		{
+			net.SendRefusal( caller, "A map change is already under way." );
+			return;
+		}
+
+		if ( seconds != 0 && seconds != 10 && seconds != 30 && seconds != 60 )
+		{
+			net.SendRefusal( caller, "The countdown is 0, 10, 30 or 60 seconds." );
+			return;
+		}
+
+		var restart = string.IsNullOrWhiteSpace( map );
+		map = restart ? CurrentMap() : map.Trim().ToLowerInvariant();
+		if ( !SuperuserMapsLists.IsIdent( map ) )
+		{
+			net.SendRefusal( caller, restart ? "The current map couldn't be told." : $"'{map}' isn't a map's sbox.game ident." );
+			return;
+		}
+
+		_change.Begin( map, restart, seconds, caller );
+		if ( restart )
+		{
+			Accepted( net, map );
+			Push( net );
+			return;
+		}
+
+		net.Check( _change.Token, map );
+		Push( net );
 	}
 
 	public void AskCancel( SuperuserMapsNet net, Connection caller )

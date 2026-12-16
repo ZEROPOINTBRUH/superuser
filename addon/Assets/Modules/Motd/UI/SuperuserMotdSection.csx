@@ -12,6 +12,16 @@ public sealed class SuperuserMotdSection : SuperuserMenuSection
 	const float MergeSeconds = 1f;
 
 	Sandbox.UI.Panel _body;
+	Sandbox.UI.Panel _editor;
+	Sandbox.UI.Panel _urlPage;
+	Sandbox.UI.Panel _htmlPage;
+	SuperuserSegmented _source;
+	Sandbox.UI.Label _sourceNote;
+	SuperuserTextField _url;
+	SuperuserTextField _html;
+	string _mode = "blocks";
+	string _seenUrl = "";
+	string _seenHtml = "";
 	SuperuserMotdCanvas _canvas;
 	Sandbox.UI.Panel _side;
 	SuperuserMotdInspector _inspector;
@@ -25,6 +35,8 @@ public sealed class SuperuserMotdSection : SuperuserMenuSection
 	SuperuserButton _revert;
 	SuperuserIconButton _undo;
 	SuperuserIconButton _sass;
+	SuperuserIconButton _pop;
+	Sandbox.UI.Panel _tools;
 	SuperuserMotdDocument _document;
 	List<string> _history = new List<string>();
 	string _loaded;
@@ -54,7 +66,12 @@ public sealed class SuperuserMotdSection : SuperuserMenuSection
 		body.Style.FlexDirection = Sandbox.UI.FlexDirection.Column;
 		body.Style.Set( "gap", "10px" );
 		BuildBar( body.AddChild<Sandbox.UI.Panel>() );
-		var main = body.AddChild<Sandbox.UI.Panel>();
+		BuildSource( body );
+		_editor = body.AddChild<Sandbox.UI.Panel>();
+		_editor.Style.FlexDirection = Sandbox.UI.FlexDirection.Column;
+		_editor.Style.FlexGrow = 1;
+		_editor.Style.MinHeight = Sandbox.UI.Length.Pixels( 0f );
+		var main = _editor.AddChild<Sandbox.UI.Panel>();
 		main.Style.FlexDirection = Sandbox.UI.FlexDirection.Row;
 		main.Style.FlexGrow = 1;
 		main.Style.MinHeight = Sandbox.UI.Length.Pixels( 0f );
@@ -77,6 +94,98 @@ public sealed class SuperuserMotdSection : SuperuserMenuSection
 		System.Action popCode = PopCode;
 		_code.PopOut = popCode;
 		Arrange();
+		ApplySource( "blocks" );
+	}
+
+	void BuildSource( Sandbox.UI.Panel body )
+	{
+		var section = body.AddChild( new SuperuserPropertySection( "What players see", true ) );
+		section.SetTip( SuperuserLocale.Text( "Blocks, a web page, or HTML. {player}, {players}, {hostname} and {map} are filled in. When it shows is under Settings, group Showing." ) );
+		_source = section.Content.AddChild( new SuperuserSegmented() );
+		_source.Add( "blocks", SuperuserLocale.Text( "Blocks" ), "", SuperuserLocale.Text( "Build the window from headings, text, lists and pictures." ) );
+		_source.Add( "url", SuperuserLocale.Text( "Web page" ), "", SuperuserLocale.Text( "Open an https page instead of the blocks. Placeholders in the address are filled per player." ) );
+		_source.Add( "html", SuperuserLocale.Text( "HTML" ), "", SuperuserLocale.Text( "Show a page you write. The same placeholders are filled before it opens." ) );
+		_source.Set( "blocks", false );
+		System.Action<string> picked = SourcePicked;
+		_source.Changed = picked;
+		_sourceNote = section.Content.AddChild( new Sandbox.UI.Label( "" ) );
+		_sourceNote.AddClass( "menu-note" );
+		_urlPage = body.AddChild<Sandbox.UI.Panel>();
+		_urlPage.Style.FlexDirection = Sandbox.UI.FlexDirection.Column;
+		_urlPage.Style.FlexGrow = 1;
+		_urlPage.Style.Set( "gap", "8px" );
+		_urlPage.AddChild( new Sandbox.UI.Label( SuperuserLocale.Text( "The address must start with https://. Example: https://example.com/motd?who={player}" ) ) ).AddClass( "menu-note" );
+		_url = _urlPage.AddChild( new SuperuserTextField() );
+		_url.Placeholder = "https://";
+		_url.MaxLength = 256;
+		System.Action saveUrl = SaveUrl;
+		_urlPage.AddChild( new SuperuserButton( SuperuserLocale.Text( "Save address" ), "primary", saveUrl ) );
+		_htmlPage = body.AddChild<Sandbox.UI.Panel>();
+		_htmlPage.Style.FlexDirection = Sandbox.UI.FlexDirection.Column;
+		_htmlPage.Style.FlexGrow = 1;
+		_htmlPage.Style.Set( "gap", "8px" );
+		_htmlPage.AddChild( new Sandbox.UI.Label( SuperuserLocale.Text( "Write the page as HTML. {player}, {players}, {hostname} and {map} are replaced on each player's machine, then the page is shown." ) ) ).AddClass( "menu-note" );
+		_html = _htmlPage.AddChild( new SuperuserTextField() );
+		_html.Multiline = true;
+		_html.MaxLength = 24000;
+		_html.Placeholder = "<h1>Welcome, {player}</h1>";
+		_html.Style.FlexGrow = 1;
+		_html.Style.MinHeight = Sandbox.UI.Length.Pixels( 280f );
+		System.Action saveHtml = SaveHtml;
+		_htmlPage.AddChild( new SuperuserButton( SuperuserLocale.Text( "Save HTML" ), "primary", saveHtml ) );
+	}
+
+	void SourcePicked( string mode )
+	{
+		if ( mode == _mode ) return;
+		SuperuserMenuSections.Change( _body, "set motd.source " + mode, SuperuserLocale.Text( "Source saved." ), "set motd.source " + _mode );
+		ApplySource( mode );
+	}
+
+	void ApplySource( string mode )
+	{
+		_mode = mode == "url" || mode == "html" ? mode : "blocks";
+		_source.Set( _mode, false );
+		var blocks = _mode == "blocks";
+		_tools.Style.Display = blocks ? Sandbox.UI.DisplayMode.Flex : Sandbox.UI.DisplayMode.None;
+		_undo.Style.Display = blocks ? Sandbox.UI.DisplayMode.Flex : Sandbox.UI.DisplayMode.None;
+		_sass.Style.Display = blocks ? Sandbox.UI.DisplayMode.Flex : Sandbox.UI.DisplayMode.None;
+		_pop.Style.Display = blocks ? Sandbox.UI.DisplayMode.Flex : Sandbox.UI.DisplayMode.None;
+		_revert.Style.Display = blocks ? Sandbox.UI.DisplayMode.Flex : Sandbox.UI.DisplayMode.None;
+		_save.Style.Display = blocks ? Sandbox.UI.DisplayMode.Flex : Sandbox.UI.DisplayMode.None;
+		_editor.Style.Display = blocks ? Sandbox.UI.DisplayMode.Flex : Sandbox.UI.DisplayMode.None;
+		_urlPage.Style.Display = _mode == "url" ? Sandbox.UI.DisplayMode.Flex : Sandbox.UI.DisplayMode.None;
+		_htmlPage.Style.Display = _mode == "html" ? Sandbox.UI.DisplayMode.Flex : Sandbox.UI.DisplayMode.None;
+		_sourceNote.Text = _mode == "url"
+			? SuperuserLocale.Text( "Players get this page instead of the blocks. The address is filled in for each of them." )
+			: _mode == "html"
+				? SuperuserLocale.Text( "Players get this HTML instead of the blocks. Placeholders are filled in for each of them." )
+				: SuperuserLocale.Text( "Add blocks, click one to edit it, then Save. Preview shows it the way a player sees it, with the placeholders filled in." );
+	}
+
+	void SaveUrl()
+	{
+		var url = (_url.Text ?? "").Trim();
+		if ( url != "" && !url.StartsWith( "https://", StringComparison.OrdinalIgnoreCase ) )
+		{
+			_status.Text = "The address has to start with https://";
+			return;
+		}
+
+		SuperuserMenuSections.Change( _body, "set motd.url " + SuperuserMenuLines.Quote( url ), SuperuserLocale.Text( "Page address saved." ), "" );
+	}
+
+	void SaveHtml()
+	{
+		var net = SuperuserMotdNet.Find( Game.ActiveScene );
+		if ( net is null )
+		{
+			_status.Text = "The MOTD module isn't running.";
+			return;
+		}
+
+		_status.Text = "Saving...";
+		net.AskSaveHtml( _html.Text ?? "" );
 	}
 
 	SuperuserMotdCode MakeCode( Sandbox.UI.Panel parent )
@@ -93,12 +202,17 @@ public sealed class SuperuserMotdSection : SuperuserMenuSection
 		bar.Style.AlignItems = Sandbox.UI.Align.Center;
 		bar.Style.FlexShrink = 0;
 		bar.Style.Set( "gap", "6px" );
-		AddButton( bar, SuperuserMotdBlock.Heading, "Heading" );
-		AddButton( bar, SuperuserMotdBlock.Text, "Text" );
-		AddButton( bar, SuperuserMotdBlock.List, "List" );
-		AddButton( bar, SuperuserMotdBlock.Image, "Image" );
-		AddButton( bar, SuperuserMotdBlock.Divider, "Divider" );
-		AddButton( bar, SuperuserMotdBlock.Spacer, "Space" );
+		_tools = bar.AddChild<Sandbox.UI.Panel>();
+		_tools.Style.FlexDirection = Sandbox.UI.FlexDirection.Row;
+		_tools.Style.AlignItems = Sandbox.UI.Align.Center;
+		_tools.Style.Set( "gap", "6px" );
+		_tools.Style.FlexShrink = 0;
+		AddButton( _tools, SuperuserMotdBlock.Heading, "Heading" );
+		AddButton( _tools, SuperuserMotdBlock.Text, "Text" );
+		AddButton( _tools, SuperuserMotdBlock.List, "List" );
+		AddButton( _tools, SuperuserMotdBlock.Image, "Image" );
+		AddButton( _tools, SuperuserMotdBlock.Divider, "Divider" );
+		AddButton( _tools, SuperuserMotdBlock.Spacer, "Space" );
 		_status = bar.AddChild( new Sandbox.UI.Label( "" ) );
 		_status.AddClass( "row-hint" );
 		_status.Style.FlexGrow = 1;
@@ -108,7 +222,7 @@ public sealed class SuperuserMotdSection : SuperuserMenuSection
 		System.Action sass = ToggleSass;
 		_sass = bar.AddChild( new SuperuserIconButton( "code", "Sass: style anything with your own SCSS", "", sass ) );
 		System.Action popPreview = PopPreview;
-		bar.AddChild( new SuperuserIconButton( "pop-out", "Pop out the preview", "", popPreview ) );
+		_pop = bar.AddChild( new SuperuserIconButton( "pop-out", "Pop out the preview", "", popPreview ) );
 		System.Action preview = Preview;
 		bar.AddChild( new SuperuserButton( "Preview", "ghost", preview ) );
 		System.Action show = ShowEveryone;
@@ -155,6 +269,12 @@ public sealed class SuperuserMotdSection : SuperuserMenuSection
 			return;
 		}
 
+		var source = net.Source ?? "blocks";
+		if ( source != _mode ) ApplySource( source );
+		var page = net.Page ?? "";
+		if ( page != _seenUrl && (_url.Text ?? "") == _seenUrl ) { _seenUrl = page; _url.Text = page; }
+		var html = net.Html ?? "";
+		if ( html != _seenHtml && (_html.Text ?? "") == _seenHtml ) { _seenHtml = html; _html.Text = html; }
 		var saved = net.Document ?? "";
 		if ( saved != "" && !_dirty && saved != _loaded ) Load( saved );
 		if ( _document is null ) return;
@@ -374,8 +494,43 @@ public sealed class SuperuserMotdSection : SuperuserMenuSection
 
 	void Preview()
 	{
+		var scene = Game.ActiveScene;
+		if ( scene is null || (scene.IsEditor && !Game.IsPlaying) )
+		{
+			_status.Text = "Start play to preview it.";
+			return;
+		}
+
+		if ( _mode == "url" )
+		{
+			var url = (_url.Text ?? "").Trim();
+			if ( !url.StartsWith( "https://", StringComparison.OrdinalIgnoreCase ) )
+			{
+				_status.Text = "The address has to start with https://";
+				return;
+			}
+
+			SuperuserMotdScreen.OpenUrl( scene, url );
+			_status.Text = "Showing the page. Close is at the top of it.";
+			return;
+		}
+
+		if ( _mode == "html" )
+		{
+			var html = _html.Text ?? "";
+			if ( html.Trim() == "" )
+			{
+				_status.Text = "Write some HTML first.";
+				return;
+			}
+
+			SuperuserMotdScreen.OpenHtml( scene, html );
+			_status.Text = "Showing the page. Close is at the top of it.";
+			return;
+		}
+
 		if ( _document is null ) return;
-		SuperuserMotdScreen.OpenIn( Game.ActiveScene, _document.Copy() );
+		SuperuserMotdScreen.OpenIn( scene, _document.Copy() );
 	}
 
 	void ShowEveryone()

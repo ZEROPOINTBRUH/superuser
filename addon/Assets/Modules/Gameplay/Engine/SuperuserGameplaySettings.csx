@@ -1,7 +1,8 @@
 /// <summary>
 /// The Gameplay module's settings, declared with Superuser (shown in the Settings section, changed with set/reset, rank
 /// overrides and presets kept by Superuser). Speeds, health, damage, weapons, tools, spawning and protection can be
-/// overridden per rank; game speed and the equal-rank rule are server-wide. For speeds and health, 0 keeps the game's own value.
+/// overridden per rank; game speed and the equal-rank rule are server-wide. Speeds and health save Sandbox's own numbers,
+/// and a rank inherits its parents' overrides before the server value.
 /// </summary>
 public static class SuperuserGameplaySettings
 {
@@ -59,6 +60,7 @@ public static class SuperuserGameplaySettings
 		SuperuserGameplayLimits.Declare();
 		SuperuserGameplayWire.Declare();
 		DeclareProtection();
+		AdoptSavedDefaults();
 		Superuser.Setting( GameSpeed, "number", "1", 0.1, 4, "", "World", Section, "Game speed",
 			"How fast time runs for everyone: 1 is normal, 0.5 half speed, 2 double.", false );
 		DeclarePresets();
@@ -87,22 +89,22 @@ public static class SuperuserGameplaySettings
 	static void DeclareMovement()
 	{
 		const string group = "Movement";
-		Superuser.Setting( WalkSpeed, "integer", "0", 0, 2000, "", group, Section, "Walk speed", "Units per second at the normal pace. 0 keeps the game's own (275 in Sandbox).", false );
-		Superuser.Setting( RunSpeed, "integer", "0", 0, 4000, "", group, Section, "Run speed", "Units per second while holding the run key. 0 keeps the game's own (475 in Sandbox).", false );
-		Superuser.Setting( CrouchSpeed, "integer", "0", 0, 2000, "", group, Section, "Crouch speed", "Units per second while crouched. 0 keeps the game's own (110 in Sandbox).", false );
-		Superuser.Setting( JumpSpeed, "integer", "0", 0, 3000, "", group, Section, "Jump strength", "Upward speed of a jump. 0 keeps the game's own (300 in Sandbox).", false );
-		Superuser.Setting( Acceleration, "number", "0", 0, 5, "", group, Section, "Acceleration time", "Seconds to reach full speed. 0 keeps the game's own.", true );
-		Superuser.Setting( Deceleration, "number", "0", 0, 5, "", group, Section, "Deceleration time", "Seconds to come to a stop. 0 keeps the game's own.", true );
+		Superuser.Setting( WalkSpeed, "integer", "275", 0, 2000, "", group, Section, "Walk speed", "Units per second at a normal pace. 275 is Sandbox's own. 0 stops walking.", false );
+		Superuser.Setting( RunSpeed, "integer", "475", 0, 4000, "", group, Section, "Run speed", "Units per second while holding the run key. 475 is Sandbox's own. 0 stops running.", false );
+		Superuser.Setting( CrouchSpeed, "integer", "110", 0, 2000, "", group, Section, "Crouch speed", "Units per second while crouched. 110 is Sandbox's own. 0 stops crouched movement.", false );
+		Superuser.Setting( JumpSpeed, "integer", "300", 0, 3000, "", group, Section, "Jump strength", "Upward speed of a jump. 300 is Sandbox's own. 0 stops jumping.", false );
+		Superuser.Setting( Acceleration, "number", "0", 0, 5, "", group, Section, "Acceleration time", "Seconds to reach full speed. 0 is instant, which is what Sandbox uses.", true );
+		Superuser.Setting( Deceleration, "number", "0", 0, 5, "", group, Section, "Deceleration time", "Seconds to come to a stop. 0 is instant, which is what Sandbox uses.", true );
 		Superuser.Setting( AllowNoclip, "bool", "true", 0, 0, "", group, Section, "Noclip", "Players can toggle noclip (while the server's Allow Noclip is on).", false );
 		Superuser.Setting( AllowCarry, "bool", "true", 0, 0, "", group, Section, "Carry props", "Players can pick up and carry props with their hands (while the server's Carry Props is on).", false );
 	}
 	static void DeclareHealth()
 	{
 		const string group = "Health";
-		Superuser.Setting( MaxHealth, "integer", "0", 0, 100000, "", group, Section, "Max health", "The most health a player can have. 0 keeps the game's own.", false );
-		Superuser.Setting( SpawnHealth, "integer", "0", 0, 100000, "", group, Section, "Spawn health", "Health on spawning, up to the max. 0 spawns at full health.", false );
-		Superuser.Setting( MaxArmour, "integer", "0", 0, 100000, "", group, Section, "Max armour", "The most armour a player can have. 0 keeps the game's own.", true );
-		Superuser.Setting( SpawnArmour, "integer", "0", 0, 100000, "", group, Section, "Spawn armour", "Armour on spawning, up to the max. 0 keeps the game's own.", false );
+		Superuser.Setting( MaxHealth, "integer", "100", 0, 100000, "", group, Section, "Max health", "The most health a player can have. 100 is Sandbox's own.", false );
+		Superuser.Setting( SpawnHealth, "integer", "100", 0, 100000, "", group, Section, "Spawn health", "Health when they spawn, up to the max. 100 is Sandbox's own.", false );
+		Superuser.Setting( MaxArmour, "integer", "100", 0, 100000, "", group, Section, "Max armour", "The most armour a player can have. 100 is Sandbox's own.", true );
+		Superuser.Setting( SpawnArmour, "integer", "0", 0, 100000, "", group, Section, "Spawn armour", "Armour when they spawn, up to the max. Sandbox starts at 0.", false );
 	}
 
 	static void DeclareDamage()
@@ -123,6 +125,10 @@ public static class SuperuserGameplaySettings
 			"When set, players can only hold these weapons; others are taken away. Empty allows every weapon.", true );
 		Superuser.Setting( WeaponsDenied, "list", "", 0, 0, "", "Weapons", Section, "Blocked weapons",
 			"Weapons players can't hold: taken away, and refused on pickup, spawn and start.", false );
+		Superuser.Setting( "gameplay.enforce_tools", "bool", "true", 0, 0, "", "Tools", "settings", "Enforce tool lists",
+			"When on, the allow and deny lists below stop tool actions. Off leaves those lists saved but unused.", false );
+		Superuser.Setting( "gameplay.enforce_spawns", "bool", "true", 0, 0, "", "Spawning", "settings", "Enforce spawn lists",
+			"When on, spawn allow and deny rules apply. Off leaves them saved but unused.", false );
 		Superuser.Setting( ToolsAllowed, "list", "", 0, 0, "", "Tools", Section, "Only these tools",
 			"When set, players can only use these toolgun modes (remover, weld, balloon). Empty allows every tool.", true );
 		Superuser.Setting( ToolsDenied, "list", "", 0, 0, "", "Tools", Section, "Blocked tools", "Toolgun modes this rank can't use, e.g. inflator, rope, button. Denies win over the allow list.", false );
@@ -147,6 +153,26 @@ public static class SuperuserGameplaySettings
 		Superuser.Setting( ProtectTool, "bool", "true", 0, 0, "", group, Section, "Toolgun", "Lower ranks can't use the toolgun on these players.", false );
 		Superuser.Setting( ProtectDamage, "bool", "false", 0, 0, "", group, Section, "Damage", "Lower ranks can't hurt these players, also with their dynamite or explosive props (even when someone else shoots one off), or with what their blasts set off or fling (map barrels, dynamite, unowned props).", false );
 		Superuser.Setting( EqualRankMayAct, "bool", "false", 0, 0, "", group, Section, "Equal ranks", "Staff of the same rank may do these to each other.", true );
+	}
+
+	const string Revision = "gameplay.defaults_revision";
+
+	// Once: old files stored 0 and -1 to mean "not set". Drop those so the declared Sandbox numbers are what gets saved.
+	// A later edit to 0 (stop walking, no lights cap) stays, because this does not run again.
+	static void AdoptSavedDefaults()
+	{
+		if ( Superuser.SavedValue( Revision ) == "1" ) return;
+		Superuser.ReplaceSentinel( WalkSpeed, "0" );
+		Superuser.ReplaceSentinel( RunSpeed, "0" );
+		Superuser.ReplaceSentinel( CrouchSpeed, "0" );
+		Superuser.ReplaceSentinel( JumpSpeed, "0" );
+		Superuser.ReplaceSentinel( MaxHealth, "0" );
+		Superuser.ReplaceSentinel( SpawnHealth, "0" );
+		Superuser.ReplaceSentinel( MaxArmour, "0" );
+		Superuser.ReplaceSentinel( SuperuserGameplayWire.Radius, "0" );
+		foreach ( var key in new[] { "gameplay.max_props", "gameplay.max_entities", "gameplay.max_blocks", "gameplay.max_buttons", "gameplay.max_ropes", "gameplay.max_npcs", "gameplay.max_vehicles", "gameplay.max_lights", "gameplay.block_rate", "gameplay.rope_rate", "gameplay.button_rate", SuperuserGameplayWire.Fires } )
+			Superuser.ReplaceSentinel( key, "-1" );
+		Superuser.KeepSaved( Revision, "1" );
 	}
 
 	/// <summary>A whole-number setting for a player, clamped to 0..<c>maximum</c>.</summary>

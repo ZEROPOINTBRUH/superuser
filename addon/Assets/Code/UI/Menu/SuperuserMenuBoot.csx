@@ -59,7 +59,7 @@ public sealed class SuperuserMenuBoot : GameObjectSystem, Component.ISceneStage
 	public void Start()
 	{
 		// Scenes made for a moment (a dupe's icon render ticks 0.9 s, a 3D skybox) never get a menu: it boots 3 s in
-		if ( Scene.IsEditor || Time.Now < SettleSeconds ) return;
+		if ( SuperuserHost.IsEditing( Scene ) || Time.Now < SettleSeconds ) return;
 		if ( !_holder.IsValid() )
 		{
 			_holder = SuperuserMenu.Ensure( Scene );

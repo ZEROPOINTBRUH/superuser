@@ -65,7 +65,11 @@ public static class SuperuserCommandRunner
 			state.AuditRefusal( actor + "|" + command.Name, actor, actorName, command.Name, arguments, dispatch.Targets, result.Message );
 		}
 
-		if ( audited && result.Outcome == "success" ) state.AwaitSave( caller );
+		if ( audited && result.Outcome == "success" )
+		{
+			state.AwaitSave( caller );
+			SuperuserStaffEcho.After( state, host, actorName, command.Name, result.Message );
+		}
 		return result;
 	}
 

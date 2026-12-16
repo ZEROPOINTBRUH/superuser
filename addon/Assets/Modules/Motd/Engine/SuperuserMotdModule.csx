@@ -11,10 +11,13 @@ public sealed class SuperuserMotdModule : SuperuserModule
 	public const string EditPermission = "motd.edit";
 	public const string ShowSetting = "motd.show";
 	public const string DelaySetting = "motd.delay";
+	public const string SourceSetting = "motd.source";
+	public const string UrlSetting = "motd.url";
+	public const string HtmlFile = "motd.html";
 
 	public override string Id() => "motd";
 	public override string Title() => "MOTD";
-	public override string Description() => "A message of the day players see when they join, made in a visual editor.";
+	public override string Description() => "A message of the day players see when they join: built blocks, a web page, or HTML. {player}, {players}, {hostname} and {map} are filled in.";
 	public override string Author() => "chomnr";
 	public override string Version() => "1.0";
 
@@ -29,6 +32,10 @@ public sealed class SuperuserMotdModule : SuperuserModule
 			"join: every time a player joins. changed: only when it changed since they last saw it. command: only when they type /motd.", false );
 		Superuser.Setting( DelaySetting, "number", "2", 0.0, 30.0, "", "Showing", "", "Delay (seconds)",
 			"How long after joining it shows, so the game can load first.", false );
+		Superuser.Setting( SourceSetting, "choice", "blocks", 0.0, 0.0, "blocks,url,html", "Showing", "settings", "Source",
+			"blocks: the visual editor. url: an https page. html: a page you write. {player}, {players}, {hostname} and {map} are filled in for the page address and the HTML.", false );
+		Superuser.Setting( UrlSetting, "text", "", 0.0, 0.0, "", "Showing", "settings", "Page address",
+			"Used when Source is url. Must start with https://. {player}, {players}, {hostname} and {map} are replaced for each player.", false );
 		SuperuserMotdNet.Ensure( Game.ActiveScene );
 	}
 
@@ -42,7 +49,7 @@ public sealed class SuperuserMotdModule : SuperuserModule
 
 	public override void OnSettingChanged( string key )
 	{
-		if ( key != ShowSetting && key != DelaySetting ) return;
+		if ( key != ShowSetting && key != DelaySetting && key != SourceSetting && key != UrlSetting ) return;
 		var net = SuperuserMotdNet.Find( Game.ActiveScene );
 		if ( net is not null ) net.ReadSettings();
 	}

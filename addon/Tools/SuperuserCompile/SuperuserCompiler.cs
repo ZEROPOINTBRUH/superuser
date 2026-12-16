@@ -84,14 +84,9 @@ static class SuperuserCompiler
 	static Published Publish( SuperuserEngine engine, Dictionary<string, string> sources, Dictionary<string, string> declarations, List<CompileProblem> errors )
 	{
 		var invalid = new List<(Type Type, string Message)>();
-		var module = new ScriptModule( engine.Scripts, 10_000_000, null, null, new ScriptAssemblyOptions
+		var module = new ScriptModule( engine.Scripts, null, null, new ScriptAssemblyOptions
 		{
 			Name = "Sandbox.Game.Scripts",
-			ValidateTypes = types =>
-			{
-				invalid.AddRange( engine.ValidateTypes( types ) );
-				if ( invalid.Count > 0 ) throw new InvalidOperationException( invalid[0].Message );
-			},
 		}, "Sandbox.Game.Scripts" );
 		var changes = sources.OrderBy( p => p.Key, StringComparer.Ordinal ).Select( p => ScriptFileChange.Add( ScriptDocument.Parse( p.Value, p.Key ) ) ).ToList();
 
@@ -116,14 +111,24 @@ static class SuperuserCompiler
 				foreach ( var frame in frames ) errors.Add( new CompileProblem( frame.FilePath, frame.Line, frame.Column, codeName, e.Message ) );
 			}
 			// A publication failure usually hides its cause: a declaration left out because a type it names is unavailable
-			foreach ( var d in PendingDeclarations( module, changes ) )
-				if ( d.Message.Contains( "requires unavailable" ) ) errors.Add( From( d ) );
+			try
+			{
+				foreach ( var d in PendingDeclarations( module, changes ) )
+					if ( d.Message.Contains( "requires unavailable" ) ) errors.Add( From( d ) );
+			}
+			catch ( Exception pending )
+			{
+				errors.Add( new CompileProblem( "", 0, 0, "SCR_TOOL", pending.GetType().Name + " while reading pending declarations: " + pending.Message ) );
+			}
 			errors.AddRange( module.Diagnostics.Where( d => d.Severity == Severity.Error ).Select( From ) );
 			return null;
 		}
 
 		var problems = module.Diagnostics.Where( d => d.Severity == Severity.Error ).Select( From ).ToList();
 		if ( problems.Count > 0 ) { errors.AddRange( problems ); return null; }
+		invalid.AddRange( engine.ValidateTypes( module.Types ) );
+		foreach ( var (type, message) in invalid ) errors.Add( new CompileProblem( declarations.GetValueOrDefault( type.Name, "" ), 1, 1, "SCR_LOAD", message ) );
+		if ( invalid.Count > 0 ) return null;
 		return new Published( module, code );
 	}
 

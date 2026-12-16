@@ -11,11 +11,8 @@ public sealed class SuperuserPlayerCommandsServer
 	public const string BypassPermission = "playercommands.lock.bypass";
 	public const string GateMarkTag = "superuser_gate_listening";
 
-	/// <summary>
-	/// Why /map, /restart and their scheduled forms refuse: Sandbox removed its map change (Player.ChangeMap), and
-	/// scripts can't set the map a reload loads.
-	/// </summary>
-	public const string NoMapLoads = "Map changes and restarts aren't possible on this Sandbox version.";
+	/// <summary>Shown when a map load cannot start (storage or an unknown current map).</summary>
+	public const string NoMapLoads = "The map change couldn't start.";
 
 	public SuperuserPlayerCommandsGate Gate { get; private set; } = new SuperuserPlayerCommandsGate();
 	public SuperuserPlayerCommandsSchedule Schedule { get; private set; } = new SuperuserPlayerCommandsSchedule();
@@ -43,27 +40,12 @@ public sealed class SuperuserPlayerCommandsServer
 			Schedule = SuperuserPlayerCommandsSchedule.Read( SuperuserJson.Parse( saved ), now, dropped );
 			foreach ( var task in dropped )
 				Log.Info( $"Superuser player commands: the {task.Describe()} set for {SuperuserUtc.Text( task.At )} was missed while the server was down; it won't run." );
-			var cancelled = DropMapLoads();
-			if ( dropped.Count > 0 || cancelled > 0 ) SaveSchedule();
+			if ( dropped.Count > 0 ) SaveSchedule();
 		}
 		catch ( Exception e )
 		{
 			Log.Warning( "Superuser player commands: the schedule couldn't be read, nothing is scheduled: " + e.Message );
 		}
-	}
-
-	// Restarts and map changes scheduled before this version can't run (nor be warned about): they leave the schedule
-	int DropMapLoads()
-	{
-		var cancelled = 0;
-		foreach ( var task in Schedule.All() )
-		{
-			if ( task.Kind == SuperuserPlayerCommandsTask.Announce || !Schedule.Remove( task.Id ) ) continue;
-			cancelled++;
-			Log.Warning( $"Superuser player commands: cancelled the {task.Describe()} set for {SuperuserUtc.Text( task.At )}. {NoMapLoads}" );
-		}
-
-		return cancelled;
 	}
 
 	/// <summary>Saves who may join; null when saved, else why not.</summary>
@@ -169,12 +151,5 @@ public sealed class SuperuserPlayerCommandsServer
 		return any is null ? "" : any.MapName ?? "";
 	}
 
-	// A map load came due (one asked for before this version, or a scheduled restart or map change): it can't happen, so
-	// it is dropped and not tried again
-	void Leave( string map )
-	{
-		var unsaved = Reload.Drop();
-		var note = unsaved is null ? "" : " (the dropped load couldn't be saved: " + unsaved + ")";
-		Log.Warning( $"Superuser player commands: {map} wasn't loaded. {NoMapLoads}{note}" );
-	}
+	void Leave( string map ) => SuperuserPlayerCommandsMap.LoadNow( this, map );
 }

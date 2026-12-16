@@ -7,6 +7,8 @@ public sealed class SuperuserMenuRail : Sandbox.UI.Panel
 {
 	System.Action<string> _pick;
 	Sandbox.UI.Panel _entries;
+	List<Sandbox.UI.Panel> _bands = new List<Sandbox.UI.Panel>();
+	List<int> _bandStart = new List<int>();
 
 	public SuperuserMenuRail( System.Action<string> pick )
 	{
@@ -31,7 +33,22 @@ public sealed class SuperuserMenuRail : Sandbox.UI.Panel
 	public void Fill( List<SuperuserMenuSlot> slots )
 	{
 		_entries.DeleteChildren( true );
-		for ( int i = 0; i < slots.Count; i++ ) slots[i].RailEntry = AddEntry( slots[i] );
+		_bands.Clear();
+		_bandStart.Clear();
+		var group = "";
+		for ( int i = 0; i < slots.Count; i++ )
+		{
+			var next = slots[i].Section.RailGroup() ?? "";
+			if ( next != "" && next != group )
+			{
+				group = next;
+				var label = _entries.AddChild( new Sandbox.UI.Label( SuperuserLocale.Text( group ) ) );
+				label.AddClass( "rail-group" );
+				_bands.Add( label );
+				_bandStart.Add( i );
+			}
+			slots[i].RailEntry = AddEntry( slots[i] );
+		}
 	}
 
 	Sandbox.UI.Panel AddEntry( SuperuserMenuSlot slot )
@@ -65,6 +82,15 @@ public sealed class SuperuserMenuRail : Sandbox.UI.Panel
 			entry.SetClass( "current", !popped && slots[i].Id == current );
 			entry.SetClass( "popped", popped );
 			entry.Tooltip = popped ? SuperuserLocale.Text( "In its own window: click to bring it to the front" ) : "";
+		}
+		for ( int band = 0; band < _bands.Count; band++ )
+		{
+			var from = _bandStart[band];
+			var until = band + 1 < _bandStart.Count ? _bandStart[band + 1] : slots.Count;
+			var shown = false;
+			for ( int i = from; i < until; i++ )
+				if ( slots[i].Allowed ) { shown = true; break; }
+			_bands[band].SetClass( "hidden", !shown );
 		}
 	}
 }

@@ -117,7 +117,7 @@ public sealed class SuperuserBansSection : SuperuserMenuSection
 		_kind.AddClass( "bans-kind" );
 		_kind.Add( "", SuperuserLocale.Text( "All" ), "", SuperuserLocale.Text( "Bans and gags" ) );
 		_kind.Add( "ban", SuperuserLocale.Text( "Bans" ), "ban", SuperuserLocale.Text( "Can't join the server" ) );
-		_kind.Add( "gag", SuperuserLocale.Text( "Gags" ), "mic-off", SuperuserLocale.Text( "Can't use voice chat" ) );
+		_kind.Add( "gag", SuperuserLocale.Text( "Gags" ), "mic-off", SuperuserLocale.Text( "Can't use voice or public chat" ) );
 		_kind.Set( SuperuserUiMemory.Get( KindMemory, "" ), false );
 		System.Action<string> kind = value =>
 		{

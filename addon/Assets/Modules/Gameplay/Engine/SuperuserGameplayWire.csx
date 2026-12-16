@@ -23,9 +23,9 @@ public static class SuperuserGameplayWire
 			"Allow the ignition input on Wirebox igniters. Extinguish still works.", false );
 		Superuser.Setting( Denied, "list", "", 0, 0, "", group, "settings", "Blocked wire inputs",
 			"Disconnect specific inputs by component and port ID, e.g. MotorEntity.Toggle, PointLightEntity.TurnOn, WireIgniter.A. Wire rules use the signal source owner's rank, then the device owner's if there is no source owner.", true );
-		Superuser.Setting( Radius, "integer", "0", 0, 10000, "", group, "settings", "Maximum light reach",
-			"Limit the radius of player-owned point lights, spotlights and Wirebox lamps, even when unwired. 0 leaves the range alone.", false );
-		Superuser.Setting( Fires, "integer", "-1", -1, 1000, "", group, "settings", "Burning objects per owner",
-			"Put out excess ignite effects on objects. Sandbox doesn't report the inspector user: the object's owner sets the limit. Unowned objects share the server limit. 0 puts them all out; -1 is unlimited.", false );
+		Superuser.Setting( Radius, "integer", "2048", 0, 10000, "", group, "settings", "Maximum light reach",
+			"How far a player's point lights, spotlights and Wirebox lamps reach, even when unwired. 2048 is the saved default. 0 leaves the light's own range.", false );
+		Superuser.Setting( Fires, "integer", "32", 0, 1000, "", group, "settings", "Burning objects per owner",
+			"How many ignite effects one owner may have. 32 is the saved default. 0 puts them all out. Unowned objects share the server limit.", false );
 	}
 }

@@ -122,6 +122,16 @@
 	&.duration { flex-wrap: wrap; row-gap: $s-1; padding: 2px 0; }
 	&.duration .command-text { min-width: 72px; }
 	.command-presets { flex-grow: 1; flex-basis: 0; min-width: 200px; }
+	.command-duration-preview
+	{
+		flex-basis: 100%;
+		font-family: $font-body;
+		font-size: $fs-kbd;
+		color: $text-2;
+		white-space: nowrap;
+
+		&.hidden { display: none; }
+	}
 	&.toggle { justify-content: flex-start; }
 	.superuser-avatar.hidden { display: none; }
 	&.invalid .superuser-field, &.invalid .superuser-dropdown { outline: 1px solid $red; }

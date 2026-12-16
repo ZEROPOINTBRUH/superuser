@@ -148,7 +148,9 @@ public static class SuperuserMenuRankLists
 		foreach ( var key in keys )
 		{
 			var effect = rank == "" ? "" : Effect( state, rank, key );
-			if ( (granted && effect == "") || (search != "" && !key.Contains( search )) ) continue;
+			var category = state.PermissionCategory( key ).ToLowerInvariant();
+			var title = state.PermissionTitle( key ).ToLowerInvariant();
+			if ( (granted && effect == "") || (search != "" && !key.Contains( search ) && !category.Contains( search ) && !title.Contains( search )) ) continue;
 			matches.Add( key );
 			effects.Add( effect );
 		}
@@ -159,6 +161,8 @@ public static class SuperuserMenuRankLists
 		{
 			var json = new JsonObject();
 			json["key"] = JsonValue.Create( matches[i] );
+			json["title"] = JsonValue.Create( state.PermissionTitle( matches[i] ) );
+			json["category"] = JsonValue.Create( state.PermissionCategory( matches[i] ) );
 			json["description"] = JsonValue.Create( SuperuserMenuPermissionText.Describe( matches[i] ) );
 			json["module"] = JsonValue.Create( state.PermissionOwner( matches[i] ) );
 			json["effect"] = JsonValue.Create( effects[i] );

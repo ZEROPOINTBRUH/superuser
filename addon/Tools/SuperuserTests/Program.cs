@@ -61,7 +61,7 @@ ScriptModule module = null;
 for ( int round = 0; round <= files.Count; round++ )
 {
 	module?.Dispose();
-	module = new ScriptModule( system, Budget, null, null, new ScriptAssemblyOptions { Name = "superuser_tests" }, "superuser_tests" );
+	module = new ScriptModule( system, null, null, new ScriptAssemblyOptions { Name = "superuser_tests" }, "superuser_tests" );
 	var changes = files.Where( f => !dropped.ContainsKey( f ) ).Select( f => ScriptFileChange.Add( ScriptDocument.Parse( File.ReadAllText( f ), f ) ) ).ToList();
 	if ( changes.Count == 0 ) break;
 	string thrown = null;
@@ -123,7 +123,7 @@ foreach ( var test in tests )
 	try
 	{
 		var source = File.ReadAllText( test );
-		var budget = source.Contains( "public const int Budget" ) ? module.Run<int>( $"return {name}.Budget;", null, GameBudget ) : GameBudget;
+		var budget = source.Contains( "public const int Budget" ) ? module.Run<int>( $"return {name}.Budget;", null ) : GameBudget;
 
 		// A staged test: `State Prepare()` builds fixtures (not game code, so the large budget), then `bool Step( State s )`
 		// runs once per simulated frame within s&box's limit (or the test's tighter StepBudget) until it returns true, and
@@ -132,14 +132,14 @@ foreach ( var test in tests )
 		Dictionary<string, object> inputs = null;
 		if ( staged )
 		{
-			inputs = new Dictionary<string, object> { ["State"] = module.Run<object>( $"return {name}.Prepare();", null, Budget ) };
-			var stepBudget = source.Contains( "public const int StepBudget" ) ? module.Run<int>( $"return {name}.StepBudget;", null, GameBudget ) : GameBudget;
+			inputs = new Dictionary<string, object> { ["State"] = module.Run<object>( $"return {name}.Prepare();", null ) };
+			var stepBudget = source.Contains( "public const int StepBudget" ) ? module.Run<int>( $"return {name}.StepBudget;", null ) : GameBudget;
 			var finished = false;
 			for ( var frame = 0; frame < MaximumSteps && !finished; frame++ )
 			{
 				try
 				{
-					finished = module.Run<bool>( $"return {name}.Step( State );", inputs, stepBudget );
+					finished = module.Run<bool>( $"return {name}.Step( State );", inputs );
 				}
 				catch ( Exception e )
 				{
@@ -151,7 +151,7 @@ foreach ( var test in tests )
 		}
 
 		var call = staged ? $"{name}.Run( State )" : $"{name}.Run()";
-		var report = module.Run<string>( $"var f = {call};\nreturn f.Count + \"\\n\" + string.Join( \"\\n\", f );", inputs, budget );
+		var report = module.Run<string>( $"var f = {call};\nreturn f.Count + \"\\n\" + string.Join( \"\\n\", f );", inputs );
 		var lines = report.Split( '\n' );
 		var count = int.Parse( lines[0] );
 		if ( count == 0 )

@@ -197,7 +197,7 @@ public static class SuperuserModerationActions
 		}
 
 		state.GagsChanged( host );
-		state.Notify( host, connection, $"You are gagged {SuperuserHostState.Until( record )}: {reason}. Other players can't hear your voice." );
+		state.Notify( host, connection, $"You are gagged {SuperuserHostState.Until( record )}: {reason}. Other players can't hear your voice or read your public chat." );
 		return SuperuserCommandResult.Success( $"Gagged {who} {SuperuserHostState.Until( record )}: {reason}" );
 	}
 

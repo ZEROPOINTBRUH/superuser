@@ -14,7 +14,7 @@ public sealed class SuperuserCommandBarBoot : GameObjectSystem, Component.IScene
 	public void Start()
 	{
 		// Scenes made for a moment (a dupe's icon render ticks 0.9 s) never get a bar: it boots when the menu does
-		if ( _holder.IsValid() || Scene.IsEditor || Time.Now < SuperuserMenuBoot.SettleSeconds ) return;
+		if ( _holder.IsValid() || SuperuserHost.IsEditing( Scene ) || Time.Now < SuperuserMenuBoot.SettleSeconds ) return;
 		_holder = SuperuserCommandBar.Ensure( Scene );
 	}
 

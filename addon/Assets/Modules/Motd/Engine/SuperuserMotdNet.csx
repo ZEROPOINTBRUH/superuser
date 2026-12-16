@@ -31,6 +31,15 @@ public sealed class SuperuserMotdNet : Component
 	/// <summary>Seconds after joining before it shows by itself.</summary>
 	[Sync( SyncFlags.FromHost )] public float Delay { get; set; } = 2f;
 
+	/// <summary>blocks, url or html.</summary>
+	[Sync( SyncFlags.FromHost )] public string Source { get; set; } = "blocks";
+
+	/// <summary>https address when <see cref="Source"/> is url.</summary>
+	[Sync( SyncFlags.FromHost )] public string Page { get; set; } = "";
+
+	/// <summary>HTML when <see cref="Source"/> is html. Placeholders are filled on each player's machine.</summary>
+	[Sync( SyncFlags.FromHost )] public string Html { get; set; } = "";
+
 	/// <summary>The answer to this staff member's last save: ok, and the words (for the editor).</summary>
 	public bool AnswerOk { get; private set; }
 	public string AnswerText { get; private set; } = "";
@@ -71,6 +80,16 @@ public sealed class SuperuserMotdNet : Component
 		}
 
 		Document = document.Write();
+		try
+		{
+			Html = Superuser.ModuleRead( SuperuserMotdModule.HtmlFile ) ?? "";
+		}
+		catch ( Exception e )
+		{
+			Log.Warning( "MOTD: couldn't read the HTML page: " + e.Message );
+			Html = "";
+		}
+
 		Server = ServerId();
 		ReadSettings();
 	}
@@ -105,20 +124,25 @@ public sealed class SuperuserMotdNet : Component
 	{
 		Mode = Superuser.SettingValue( SuperuserMotdModule.ShowSetting );
 		Delay = (float)Superuser.SettingNumber( SuperuserMotdModule.DelaySetting );
+		Source = Superuser.SettingValue( SuperuserMotdModule.SourceSetting );
+		Page = Superuser.SettingValue( SuperuserMotdModule.UrlSetting );
 	}
 
 	// On a player's machine: once the message is here (and the delay passed), it shows as the mode says
 	void ShowByItself()
 	{
 		var document = Document ?? "";
-		if ( document == "" || Mode == "" || (Server ?? "") == "" || _shownThisSession ) return;
+		if ( Mode == "" || (Server ?? "") == "" || _shownThisSession ) return;
+		if ( (Source ?? "") == "url" && (Page ?? "") == "" ) return;
+		if ( (Source ?? "") == "html" && (Html ?? "") == "" ) return;
+		if ( (Source ?? "") != "url" && (Source ?? "") != "html" && document == "" ) return;
 		if ( _documentSince < 0f ) _documentSince = RealTime.Now;
 		if ( RealTime.Now - _documentSince < Math.Max( ReadyAfter, Delay ) ) return;
 		_shownThisSession = true;
 		if ( Mode == "command" ) return;
 		// Per server: having seen one server's message says nothing about another's, even when both say the same
 		var seenKey = "motd/seen/" + Server;
-		var hash = document.Md5();
+		var hash = (Source ?? "") == "url" ? (Page ?? "") : (Source ?? "") == "html" ? (Html ?? "") : document.Md5();
 		if ( Mode == "changed" && SuperuserUiMemory.Get( seenKey, "" ) == hash ) return;
 		SuperuserUiMemory.Set( seenKey, hash );
 		Open();
@@ -127,6 +151,18 @@ public sealed class SuperuserMotdNet : Component
 	/// <summary>Shows the message on this machine now.</summary>
 	public void Open()
 	{
+		if ( (Source ?? "") == "url" )
+		{
+			SuperuserMotdScreen.OpenUrl( Scene, Page ?? "" );
+			return;
+		}
+
+		if ( (Source ?? "") == "html" )
+		{
+			SuperuserMotdScreen.OpenHtml( Scene, Html ?? "" );
+			return;
+		}
+
 		var text = Document ?? "";
 		if ( text == "" ) return;
 		try
@@ -140,6 +176,36 @@ public sealed class SuperuserMotdNet : Component
 	}
 
 	// ---- Staff to the host
+
+	/// <summary>Saves the HTML page used when Source is html.</summary>
+	[Rpc.Host]
+	public void AskSaveHtml( string html )
+	{
+		var caller = Rpc.Caller ?? Connection.Local;
+		if ( caller is null || !SuperuserHost.IsHostMachine() ) return;
+		html = html ?? "";
+		if ( !Superuser.Has( caller, SuperuserMotdModule.EditPermission ) )
+		{
+			Answer( caller, false, "You may not change the message of the day." );
+			return;
+		}
+
+		if ( html.Length > 24000 )
+		{
+			Answer( caller, false, "The HTML is too long." );
+			return;
+		}
+
+		var problem = Superuser.ModuleWrite( SuperuserMotdModule.HtmlFile, html );
+		if ( problem is not null )
+		{
+			Answer( caller, false, "Not saved: " + problem );
+			return;
+		}
+
+		Html = html;
+		Answer( caller, true, "Saved the HTML page." );
+	}
 
 	/// <summary>Saves the editor's message (<see cref="SuperuserMotdDocument.Write"/> as text).</summary>
 	[Rpc.Host]
