@@ -6,6 +6,7 @@
 public static class SuperuserCompletion
 {
 	public const int MaximumSuggestions = 12;
+	public const int MaximumZones = 32;
 	public const int MaximumCommands = 512;
 
 	/// <summary>Suggestions for the token at <c>caret</c>. Never throws; bad input gives an empty result.</summary>
@@ -37,6 +38,15 @@ public static class SuperuserCompletion
 		var argument = arguments[argumentIndex];
 		var help = command.ArgumentHelp()[argumentIndex];
 		var suggestions = Values( argument, typed, safePlayers );
+		if ( command.Name == "help" && argumentIndex == 0 )
+			suggestions = CommandNames( catalog, typed.TrimStart( '/', '!' ), start, end ).Suggestions;
+		if ( command.Name == "propzone" && argumentIndex == 1 )
+		{
+			var action = Unquote( text.Substring( starts[1], TokenEnd( text, starts[1] ) - starts[1] ) ).ToLowerInvariant();
+			if ( action == "edit" || action == "remove" )
+				suggestions = argument.Choices.Where( name => Starts( name, typed ) ).Take( MaximumZones ).ToList();
+			else help = "";
+		}
 		return new SuperuserCompletionResult( start, end, suggestions, command.Syntax(), help, argumentIndex );
 	}
 

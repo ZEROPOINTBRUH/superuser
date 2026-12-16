@@ -76,6 +76,7 @@ public sealed class SuperuserMenuPalette : Sandbox.UI.Panel
 		var data = _root.Data;
 		var items = new List<SuperuserSuggestion>();
 		var line = _field.Text ?? "";
+		_field.EnterPicks = true;
 		if ( IsCommandLine( line, data ) ) CompleteLine( line, data, items );
 		else
 		{
@@ -106,7 +107,9 @@ public sealed class SuperuserMenuPalette : Sandbox.UI.Panel
 		var before = line.Substring( 0, Math.Clamp( result.ReplaceStart, 0, line.Length ) );
 		var menuKey = result.ArgumentIndex == 1 && SuperuserMenuCommand.IsMenuLine( line );
 		var language = result.ArgumentIndex == 0 && SuperuserLocale.IsEnabled() && SuperuserLocalizationCommand.IsLanguageLine( line );
-		for ( int i = 0; i < result.Suggestions.Count && i < SuperuserCompletion.MaximumSuggestions; i++ )
+		if ( result.Hint.StartsWith( "help " ) || (result.ArgumentIndex >= 0 && result.Hint.StartsWith( "propzone " )) )
+			_field.EnterPicks = false;
+		for ( int i = 0; i < result.Suggestions.Count; i++ )
 		{
 			var item = new SuperuserSuggestion();
 			item.Kind = "complete";
@@ -244,7 +247,7 @@ public sealed class SuperuserMenuPalette : Sandbox.UI.Panel
 	{
 		_field.Text = line;
 		_field.FocusField();
-		CompleteLine( line, _root.Data, new List<SuperuserSuggestion>() );
+		_field.Lookup( line );
 	}
 
 	void Leave( string section, string key )

@@ -4,6 +4,9 @@ public class SuperuserListPicker
 	public virtual bool Handles( string key ) => false;
 	public virtual void Open( Sandbox.UI.Panel owner, string key ) { }
 
+	/// <summary>Optional local suggestions for a rank list. Return false to keep searching on the next visible frame.</summary>
+	public virtual bool RankChoices( string key, string query, List<string> values, List<string> titles ) => true;
+
 	public static SuperuserListPicker Find( string key )
 	{
 		var seen = 0;

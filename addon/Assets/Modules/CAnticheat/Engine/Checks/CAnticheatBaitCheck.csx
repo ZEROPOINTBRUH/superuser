@@ -51,6 +51,14 @@ public sealed class CAnticheatBaitCheck : CAnticheatCheck
 
 	public override void OnTick( int budget )
 	{
+		var module = Runtime as CAnticheatModule;
+		if ( module is null || !module.AimReady )
+		{
+			if ( _hasAnchor ) Hide();
+			return;
+		}
+
+		if ( _hasAnchor && _sweepAt < module.AimHealth.Since ) Hide();
 		var scene = Game.ActiveScene;
 		if ( scene is null || !Networking.IsActive ) return;
 		var now = (double)RealTime.Now;
@@ -158,6 +166,8 @@ public sealed class CAnticheatBaitCheck : CAnticheatCheck
 	public override void OnAttack( Connection player, BaseCombatWeapon weapon )
 	{
 		if ( player is null || player != _target || weapon is null || _bait is null || !_bait.IsValid() ) return;
+		var module = Runtime as CAnticheatModule;
+		if ( module is null || !module.AimReady || _sweepAt < module.AimHealth.Since ) return;
 		var ray = weapon.AimRay;
 		var off = Off( ray.Position, ray.Forward );
 		if ( off > Number( "lock" ) ) return;

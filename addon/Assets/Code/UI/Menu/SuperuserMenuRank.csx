@@ -15,6 +15,9 @@ public sealed class SuperuserMenuRank
 	/// <summary>0-99; owners are 100. Nobody acts on a higher rank.</summary>
 	public int Immunity { get; set; }
 
+	/// <summary>Including inherited immunity, as checked when assigning rank-specific settings.</summary>
+	public int EffectiveImmunity { get; set; }
+
 	/// <summary>The ranks whose permissions it inherits.</summary>
 	public List<string> Parents { get; set; } = new List<string>();
 

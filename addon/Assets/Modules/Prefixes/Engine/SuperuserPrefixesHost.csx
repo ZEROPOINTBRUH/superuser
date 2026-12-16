@@ -220,6 +220,7 @@ public sealed class SuperuserPrefixesHost
 		if ( problem is null )
 		{
 			_dirty = true;
+			Superuser.MenuChanged( SuperuserPrefixesModule.PlayerList );
 			return null;
 		}
 

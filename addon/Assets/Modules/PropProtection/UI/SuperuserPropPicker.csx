@@ -3,11 +3,42 @@ public sealed class SuperuserPropPicker : SuperuserListPicker
 {
 	public override bool Handles( string key ) => SuperuserSettingDefinition.IsBlocklist( key );
 
+	// The rank editor only needs identifiers and titles. It never opens the server-wide block-list window.
+	SuperuserPropCatalog _catalog;
+	string _query;
+	int _scanned;
+
+	public override bool RankChoices( string key, string query, List<string> values, List<string> titles )
+	{
+		if ( _catalog is null ) _catalog = new SuperuserPropCatalog( Kind( key ) );
+		if ( query != _query )
+		{
+			_query = query;
+			_scanned = 0;
+		}
+		if ( !_catalog.Ready ) _catalog.Update();
+		var items = _catalog.Items;
+		var end = Math.Min( items.Count, _scanned + 512 );
+		while ( _scanned < end && values.Count < 8 )
+		{
+			var asset = items[_scanned++];
+			if ( query != "" && !asset.Search.Contains( query ) ) continue;
+			values.Add( asset.Key );
+			titles.Add( asset.Title );
+		}
+		if ( values.Count < 8 && (!_catalog.Ready || _scanned < items.Count) ) return false;
+		_query = null;
+		return true;
+	}
+
+	static string Kind( string key ) => key == SuperuserPropProtectionSettings.BlockedModels ? "models"
+		: key == SuperuserPropProtectionSettings.BlockedEntities ? "entities" : "tools";
+
 	public override void Open( Sandbox.UI.Panel owner, string key )
 	{
 		var root = SuperuserMenuSections.Root( owner );
 		if ( root is null ) return;
-		var kind = key == SuperuserPropProtectionSettings.BlockedModels ? "models" : key == SuperuserPropProtectionSettings.BlockedEntities ? "entities" : "tools";
+		var kind = Kind( key );
 		var tag = "prop-browser-" + kind;
 		var count = 0;
 		foreach ( var child in root.Children )

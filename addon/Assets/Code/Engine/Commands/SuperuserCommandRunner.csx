@@ -49,6 +49,7 @@ public static class SuperuserCommandRunner
 		}
 
 		var audited = command.ExecutionPolicy == SuperuserExecutionPolicy.ChangesState;
+		if ( command.Name == "storage" && dispatch.Arguments.Text( "action" ) == "status" ) audited = false;
 		if ( dispatch.Owner == SuperuserDispatcher.SuperuserOwner ) SuperuserCommands.NameTargets( state, dispatch );
 		var id = Guid.NewGuid().ToString();
 		if ( audited ) state.Journal.Begin( state.Audit( id, SuperuserAuditStage.Intent, actor, actorName, command.Name, arguments, dispatch.Targets, "", "" ) );
@@ -104,6 +105,7 @@ public static class SuperuserCommandRunner
 		root["outcome"] = JsonValue.Create( result.Outcome ?? "" );
 		root["text"] = JsonValue.Create( result.Message ?? "" );
 		if ( result.Outcome == "success" && result.Undo != "" ) root["undo"] = JsonValue.Create( result.Undo );
+		if ( result.Listing is not null ) root["listing"] = result.Listing;
 		return root.ToJsonString();
 	}
 

@@ -30,6 +30,12 @@ public sealed class SuperuserHandoffStore : SuperuserStore
 	/// <summary>Whether this store keeps what it would hand over.</summary>
 	public bool IsCarrying => _carrying;
 
+	/// <summary>Cut over in place so cached module readers and the host handoff still share one store.</summary>
+	public void SwitchTo( SuperuserStore converted )
+	{
+		_inner = converted;
+	}
+
 	public override string Read( string path )
 	{
 		var text = _inner.Read( path );

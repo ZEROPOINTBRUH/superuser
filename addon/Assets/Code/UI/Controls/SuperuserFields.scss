@@ -1,5 +1,5 @@
 // Fields are filled wells (no underline, no box line); the well lifts a tone on hover; focus draws the full ring.
-// Selection is a tone and weight change. Imported by SuperuserControls.scss.
+// Selection changes tone without remeasuring the tabs. Imported by SuperuserControls.scss.
 
 .superuser-search-field
 {
@@ -239,6 +239,7 @@
 	flex-shrink: 0;
 	flex-direction: row;
 	width: 100%;
+	height: $row;
 	padding: 2px;
 	gap: 2px;
 	background-color: $bg-well;
@@ -259,7 +260,8 @@
 		.superuser-icon { opacity: 0.6; }
 		&:hover { background-color: $tone-hover; }
 		&:active { background-color: $tone-press; }
-		&.active { background-color: $tone-active; .superuser-icon { opacity: 1; } .cell-label { color: $text; font-weight: 700; } }
+		// Content-sized tabs must measure the same whether selected or not.
+		&.active { background-color: $tone-active; .superuser-icon { opacity: 1; } .cell-label { color: $text; } }
 	}
 
 	.cell-label

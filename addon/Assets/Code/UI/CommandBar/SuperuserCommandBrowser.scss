@@ -1,0 +1,53 @@
+@import "/Code/UI/Controls/SuperuserPalette.scss";
+
+.superuser-modal.command-directory
+{
+	width: 780px;
+	height: 620px;
+	&.areas { width: 620px; height: 490px; }
+	.modal-header { padding: 12px 12px 12px 16px; }
+	.modal-title { font-size: 17px; font-weight: 700; }
+	.modal-body { min-height: 0; padding: 12px 16px; }
+	.modal-footer { height: 50px; padding: 0 16px; }
+	.superuser-pager { margin-right: auto; }
+	.directory-note { margin-right: auto; color: $text-2; font-size: $fs-label; }
+}
+
+.directory
+{
+	flex-direction: column;
+	flex-grow: 1;
+	min-height: 0;
+	gap: $s-3;
+	.superuser-search-field { height: 36px; padding: 0 12px; }
+	.superuser-search { min-width: 0; background-color: transparent; outline: none; padding: 0; }
+	.directory-count { font-family: $font-ui; color: $text-2; font-size: $fs-label; flex-shrink: 0; }
+	.directory-content { flex-direction: row; flex-grow: 1; min-height: 0; gap: $s-3; }
+	.directory-list, .directory-detail { flex-direction: column; min-height: 0; padding-right: $s-2; }
+	.directory-list { width: 34%; flex-shrink: 0; gap: 2px; }
+	.directory-detail { flex-grow: 1; min-width: 0; padding: 16px; background-color: $tone-alt; gap: $s-3; }
+	.directory-head, .directory-command, .directory-zone { flex-direction: row; align-items: center; flex-shrink: 0; gap: $s-2; }
+	.directory-command
+	{
+		height: 29px;
+		padding: 0 8px;
+		cursor: pointer;
+		.superuser-icon { opacity: 0; font-size: 13px; }
+		.directory-name { color: $text-2; }
+		&:hover { background-color: $tone-hover; }
+		&.selected { background-color: $tone-active; }
+		&:hover, &.selected { .directory-name { color: $text; } .superuser-icon { opacity: 1; } }
+	}
+	.directory-name { font-family: $font-ui; font-size: $fs-body; flex-grow: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+	.directory-syntax { flex-shrink: 0; font-family: $font-ui; font-size: 16px; font-weight: 600; color: $text; }
+	.directory-description { flex-shrink: 0; font-size: 14px; line-height: 20px; color: $text; }
+	.directory-meta { flex-shrink: 0; font-size: $fs-label; color: $text-2; }
+	.directory-argument { flex-direction: column; flex-shrink: 0; gap: $s-1; padding: 12px; background-color: $bg-well; }
+	.directory-argument .directory-name { font-weight: 700; }
+	.directory-empty { padding: 16px 8px; color: $text-2; font-size: $fs-body; }
+	.directory-zone { padding: 10px 8px 10px 12px; background-color: $tone-alt; }
+	.directory-zone:hover { background-color: $tone-hover; }
+	.directory-words { flex-direction: column; flex-grow: 1; min-width: 0; gap: 3px; }
+	.directory-color { width: 14px; height: 14px; margin-right: $s-1; flex-shrink: 0; }
+}
+.command-directory.areas .directory-list { width: 100%; gap: $s-1; }

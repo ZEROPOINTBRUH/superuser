@@ -5,7 +5,7 @@
 /// machine to move or push their body (movement is simulated there). Every machine holds its own player's input while
 /// they are held (<see cref="SuperuserPlayerCommandsHold"/>), shows announcements and runs an admin's spectating.
 /// </summary>
-public sealed class SuperuserPlayerCommandsNet : Component, Global.IConnectionEvents, Global.ISpawnEvents, IToolActionEvents
+public sealed class SuperuserPlayerCommandsNet : Component, Global.IConnectionEvents, Global.ISpawnEvents, IToolActionEvents, ICleanupEvents
 {
 	/// <summary>Held players: "steamid mode x y z" entries joined by ';' (mode f frozen, j jailed, b both; tenths of a unit).</summary>
 	[Sync( SyncFlags.FromHost )] public string Held { get; set; } = "";
@@ -104,6 +104,11 @@ public sealed class SuperuserPlayerCommandsNet : Component, Global.IConnectionEv
 	static bool FromHost() => Rpc.Caller is null || Rpc.Caller.IsHost;
 
 	// ---- Sandbox's events (host)
+
+	public void OnCleaningUp( CleanupEvent e )
+	{
+		if ( _world is not null ) _world.Cleanup.Capture( Scene, e );
+	}
 
 	public void OnConnecting( ConnectingEvent e )
 	{

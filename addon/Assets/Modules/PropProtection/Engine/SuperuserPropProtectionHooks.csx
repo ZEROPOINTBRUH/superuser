@@ -32,7 +32,7 @@ public sealed class SuperuserPropProtectionHooks
 			var ownable = _owned[i];
 			if ( !ownable.IsValid() ) continue;
 			var root = ownable.GameObject;
-			if ( SuperuserPropProtectionProps.IsWeapon( root ) ) continue;
+			if ( root.IsDestroyed || SuperuserPropProtectionProps.IsWeapon( root ) ) continue;
 			var owner = ownable.Owner;
 			if ( running && owner is not null && state.Own( root, owner ) is not null ) continue;
 			SuperuserPropProtectionHook.Attach( root );
@@ -53,7 +53,7 @@ public sealed class SuperuserPropProtectionHooks
 		{
 			if ( _owned.Count >= SuperuserPropProtectionProps.MaximumProps ) return;
 			var root = ownable.GameObject;
-			if ( root.Root.Id != root.Id ) continue;
+			if ( root.IsDestroyed || root.Root.Id != root.Id ) continue;
 			var record = running ? state.Props.Get( root ) : null;
 			if ( record is null || !record.IsOwned ) _owned.Add( ownable );
 		}

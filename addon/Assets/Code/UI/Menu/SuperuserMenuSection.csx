@@ -10,7 +10,7 @@
 /// </summary>
 public class SuperuserMenuSection
 {
-	/// <summary>A unique lowercase key: the built-in sections use home, players, bans, commands, settings, logs, modules; a module's section uses its module id.</summary>
+	/// <summary>A unique lowercase key: the built-in sections use home, players, bans, commands, settings, ranks, logs, storage, modules; a module's section uses its module id.</summary>
 	public virtual string Id() => "";
 
 	/// <summary>Its name in the rail, the palette and its window's title bar ("Players").</summary>
@@ -20,8 +20,8 @@ public class SuperuserMenuSection
 	public virtual string Icon() => "";
 
 	/// <summary>
-	/// Where it sits in the rail, smallest first. Built-in: home 0, players 10, bans 20, commands 30, settings 40, logs 50,
-	/// modules 60; modules' sections 100 and up.
+	/// Where it sits in the rail, smallest first. Built-in: home 0, players 10, bans 20, commands 30, settings 40,
+	/// ranks 45, logs 50, storage 55, modules 60.
 	/// </summary>
 	public virtual int Order() => 100;
 

@@ -1,11 +1,12 @@
 /// <summary>
 /// Each online player's movement settings as the host publishes them to every machine (the owner moves their own
-/// player): "steamid:walk,run,crouch,jump,accel,decel;…", whole numbers, speeds in units per second and the two
-/// times in milliseconds. 0 keeps the game's own value. Whole numbers keep it free of number formats.
+/// player): "steamid:walk,run,crouch,jump,accel,decel,scale;…", speeds in units per second, times in milliseconds
+/// and maximum scale in hundredths. 0 keeps the game's own value.
 /// </summary>
 public static class SuperuserGameplayMovement
 {
-	public const int Values = 6;
+	public const int Values = 7;
+	public const int Scale = 6;
 	public const int Walk = 0;
 	public const int Run = 1;
 	public const int Crouch = 2;

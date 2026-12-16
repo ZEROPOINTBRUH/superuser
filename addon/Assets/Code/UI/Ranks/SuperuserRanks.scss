@@ -136,7 +136,7 @@
 
 .ranks-detail-tabs { flex-shrink: 0; }
 
-.ranks-members, .ranks-permissions
+.ranks-members, .ranks-permissions, .ranks-gameplay
 {
 	flex-direction: column;
 	flex-grow: 1;
@@ -223,6 +223,21 @@
 
 	.superuser-segmented, .superuser-dropdown, .superuser-user-picker, .superuser-field, .superuser-slider { width: 100%; }
 	.ranks-custom-length { margin-top: $s-2; }
+}
+
+.ranks-gameplay > .ranks-note { flex-shrink: 0; padding: 0; }
+
+.ranks-rule, .ranks-rule-list
+{
+	flex-direction: column;
+	flex-shrink: 0;
+	gap: $s-2;
+
+	.superuser-suggest, .superuser-field, .superuser-dropdown { width: 100%; }
+	.ranks-note { padding: 0; }
+	.ranks-problem { margin-top: 0; }
+	.ranks-parent { max-width: 100%; }
+	.ranks-parent-name { min-width: 0; flex-shrink: 1; }
 }
 
 .ranks-problem

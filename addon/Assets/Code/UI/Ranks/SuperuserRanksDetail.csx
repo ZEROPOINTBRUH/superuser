@@ -1,6 +1,6 @@
 /// <summary>
 /// One rank on the right of the Ranks tab: its name and what defines it in a line under it, then Members (everyone
-/// who may give ranks), Permissions and Settings (owners only: those are rank definitions). The rank's own
+/// who may give ranks), Gameplay (settings editors), Permissions and Settings (owners only). The rank's own
 /// definition (its entries and limits) is asked for when it is picked.
 /// </summary>
 public sealed class SuperuserRanksDetail : Sandbox.UI.Panel
@@ -9,6 +9,11 @@ public sealed class SuperuserRanksDetail : Sandbox.UI.Panel
 	Sandbox.UI.Label _title;
 	Sandbox.UI.Label _facts;
 	SuperuserSegmented _tabs;
+	Sandbox.UI.Panel _permissionsTab;
+	Sandbox.UI.Panel _settingsTab;
+	Sandbox.UI.Panel _gameplayTab;
+	SuperuserRanksGameplay _gameplay;
+	int _accessVersion = -1;
 	SuperuserRanksMembers _members;
 	SuperuserRanksPermissions _permissions;
 	SuperuserRanksSettings _settings;
@@ -29,11 +34,13 @@ public sealed class SuperuserRanksDetail : Sandbox.UI.Panel
 		_tabs = AddChild( new SuperuserSegmented() );
 		_tabs.AddClass( "ranks-detail-tabs" );
 		_tabs.Add( "members", SuperuserLocale.Text( "Members" ), "", SuperuserLocale.Text( "Who holds this rank, and until when." ) );
-		_tabs.Add( "permissions", SuperuserLocale.Text( "Permissions" ), "", SuperuserLocale.Text( "What this rank may do." ) );
-		_tabs.Add( "settings", SuperuserLocale.Text( "Settings" ), "", SuperuserLocale.Text( "Immunity, inheritance and length limits." ) );
+		_gameplayTab = _tabs.Add( "gameplay", SuperuserLocale.Text( "Gameplay" ), "", SuperuserLocale.Text( "Tools, items, allowances and limits for this rank." ) );
+		_permissionsTab = _tabs.Add( "permissions", SuperuserLocale.Text( "Permissions" ), "", SuperuserLocale.Text( "What this rank may do." ) );
+		_settingsTab = _tabs.Add( "settings", SuperuserLocale.Text( "Settings" ), "", SuperuserLocale.Text( "Immunity, inheritance and length limits." ) );
 		System.Action<string> picked = value => { ShowTab( value ); };
 		_tabs.Changed = picked;
 		_members = AddChild( new SuperuserRanksMembers( context ) );
+		_gameplay = AddChild( new SuperuserRanksGameplay( context ) );
 		_permissions = AddChild( new SuperuserRanksPermissions( context ) );
 		_settings = AddChild( new SuperuserRanksSettings( context ) );
 		_tabs.Set( "members", false );
@@ -43,6 +50,7 @@ public sealed class SuperuserRanksDetail : Sandbox.UI.Panel
 	void ShowTab( string tab )
 	{
 		_members.SetClass( "hidden", tab != "members" );
+		_gameplay.SetClass( "hidden", tab != "gameplay" );
 		_permissions.SetClass( "hidden", tab != "permissions" );
 		_settings.SetClass( "hidden", tab != "settings" );
 	}
@@ -56,16 +64,9 @@ public sealed class SuperuserRanksDetail : Sandbox.UI.Panel
 		_rank = rank;
 		_title.Text = SuperuserRanksRules.Title( rank );
 		_facts.Text = Facts( rank );
-		var owner = SuperuserRanksRules.MayEdit( _context.Data );
-		var definable = owner && rank.Id != SuperuserRanksRules.Owner;
-		_tabs.SetClass( "hidden", !definable );
-		if ( _tabs.Value != "members" && !definable )
-		{
-			_tabs.Set( "members", false );
-			ShowTab( "members" );
-		}
+		RefreshTabs();
 		_members.TakeIn( rank, fresh );
-		if ( !definable ) return;
+		if ( !SuperuserRanksRules.MayEdit( _context.Data ) || rank.Id == SuperuserRanksRules.Owner ) return;
 		_permissions.TakeIn( rank, fresh );
 		_settings.TakeIn( rank, fresh );
 		if ( fresh )
@@ -73,6 +74,21 @@ public sealed class SuperuserRanksDetail : Sandbox.UI.Panel
 			_version = -1;
 			_stamp = -1;
 		}
+	}
+
+	void RefreshTabs()
+	{
+		var data = _context.Data;
+		_accessVersion = data.Version();
+		var definable = SuperuserRanksRules.MayEdit( data ) && _rank.Id != SuperuserRanksRules.Owner;
+		var gameplay = _gameplay.Available( _rank );
+		_permissionsTab.SetClass( "hidden", !definable );
+		_settingsTab.SetClass( "hidden", !definable );
+		_gameplayTab.SetClass( "hidden", !gameplay );
+		_tabs.SetClass( "hidden", !definable && !gameplay );
+		if ( _tabs.Value == "members" || (_tabs.Value == "gameplay" ? gameplay : definable) ) return;
+		_tabs.Set( "members", false );
+		ShowTab( "members" );
 	}
 
 	// "Immunity 10, inherits Player, 3 members", in words
@@ -94,7 +110,9 @@ public sealed class SuperuserRanksDetail : Sandbox.UI.Panel
 	public void Pulse()
 	{
 		if ( _rank is null ) return;
+		if ( _accessVersion != _context.Data.Version() ) RefreshTabs();
 		if ( _tabs.Value == "members" ) _members.Pulse();
+		else if ( _tabs.Value == "gameplay" ) _gameplay.Pulse( _rank );
 		else if ( _tabs.Value == "permissions" ) _permissions.Pulse();
 		else
 		{
@@ -119,6 +137,7 @@ public sealed class SuperuserRanksDetail : Sandbox.UI.Panel
 	public bool Back()
 	{
 		if ( _tabs.Value == "members" ) return _members.Back();
+		if ( _tabs.Value == "gameplay" && _gameplay.Back() ) return true;
 		if ( _tabs.Value == "permissions" && _permissions.Back() ) return true;
 		_tabs.Set( "members", false );
 		ShowTab( "members" );

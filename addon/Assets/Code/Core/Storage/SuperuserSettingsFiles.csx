@@ -7,6 +7,8 @@
 public sealed class SuperuserSettingsFiles
 {
 	public const string Folder = "superuser/modules";
+	// Reserved module namespace, separate from module settings, presets and rank overrides.
+	public const string GameModule = "superuser.game";
 	const string FileName = "settings";
 	const int MaximumRejects = 40;
 
@@ -87,6 +89,23 @@ public sealed class SuperuserSettingsFiles
 
 	/// <summary>A module's settings, or null when it has none (reads never make one).</summary>
 	public SuperuserSettingValues Find( string id ) => id is not null && _modules.ContainsKey( id ) ? _modules[id] : null;
+
+	/// <summary>One explicit game setting only; never substitute a default for a missing or obsolete value.</summary>
+	public string GameValue( SuperuserSettingDefinition definition )
+	{
+		var saved = Find( GameModule );
+		if ( saved is null || definition is null || definition.Kind == "text" || definition.Kind == "list" ) return null;
+		var value = saved.Value( definition.Key );
+		if ( value is null || definition.Refusal( value ) is not null ) return null;
+		return definition.Canonical( value );
+	}
+
+	/// <summary>Journal a confirmed change through the normal settings save, backup and recovery path.</summary>
+	public static SuperuserJournalChange GameChange( string key, string value )
+	{
+		var change = SuperuserModuleChanges.Setting( GameModule, new List<string> { key }, new List<string> { "" }, new List<string> { value } );
+		return SuperuserJournalChange.ModuleState( change );
+	}
 
 	public void Mark( string id ) => _dirty.Add( id );
 

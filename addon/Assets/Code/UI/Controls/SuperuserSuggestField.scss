@@ -29,7 +29,7 @@
 	width: 380px;
 	padding: 4px;
 
-	.suggest-list { flex-direction: column; }
+	.suggest-list { flex-direction: column; max-height: 320px; flex-shrink: 1; min-height: 0; }
 
 	.suggest-row
 	{
@@ -37,6 +37,7 @@
 		align-items: center;
 		gap: 10px;
 		height: 40px;
+		flex-shrink: 0;
 		padding: 0 8px;
 		cursor: pointer;
 		transition: background-color $t-hover $ease-out;

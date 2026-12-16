@@ -34,6 +34,9 @@ public sealed class SuperuserAuditLog
 	List<SuperuserAuditEntry> _leftEntries;
 	List<string> _leftTexts;
 
+	/// <summary>Set only on the sharded host, after the last legacy part has been saved.</summary>
+	public System.Func<SuperuserAuditEntry, string> Daily { get; set; }
+
 	public bool IsLoading => _reader is not null;
 
 	/// <summary>Entries not yet saved, or a save waiting to be read back.</summary>
@@ -67,6 +70,7 @@ public sealed class SuperuserAuditLog
 	/// <summary>Opens the newest part of the UTC day <c>now</c> falls on; call <see cref="Step"/> each frame until it returns true.</summary>
 	public void Open( SuperuserStore store, long now )
 	{
+		if ( Daily is not null ) return;
 		_day = SuperuserUtc.Day( now );
 		_part = Math.Max( 0, SuperuserDayParts.LastPart( store, SuperuserDayParts.Folder( SuperuserStoragePaths.AuditDay( now, 0 ) ), _day ) );
 		_entries = new List<SuperuserAuditEntry>();
@@ -110,6 +114,8 @@ public sealed class SuperuserAuditLog
 	public string Append( SuperuserStore store, SuperuserAuditEntry entry )
 	{
 		if ( IsLoading ) return "The audit log is still loading.";
+		var daily = Daily;
+		if ( daily is not null ) return daily( entry );
 		var day = SuperuserUtc.Day( entry.Time );
 		if ( day != _day )
 		{

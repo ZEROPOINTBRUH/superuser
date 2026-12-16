@@ -6,9 +6,12 @@ public sealed class SuperuserSandboxSettingsCache
 {
 	/// <summary>
 	/// The value Sandbox last applied (its admin event) to a table setting scripts can't read, by ConVar name: what
-	/// Superuser shows and undoes to. Absent until one is seen this session.
+	/// Superuser shows and undoes to. Includes saved limits from the previous session on a dedicated server.
 	/// </summary>
 	public Dictionary<string, string> Seen { get; private set; } = new Dictionary<string, string>();
+
+	/// <summary>Readable values after startup. Null outside a dedicated host or while restoring its settings.</summary>
+	public Dictionary<string, string> Baseline { get; set; }
 
 	/// <summary>The last JSON built, or null to build it again.</summary>
 	public string Text { get; set; }

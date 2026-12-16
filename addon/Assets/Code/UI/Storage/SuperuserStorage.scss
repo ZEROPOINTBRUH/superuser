@@ -1,0 +1,68 @@
+@import "/Code/UI/Controls/SuperuserPalette.scss";
+
+.section-storage
+{
+	.storage-line
+	{
+		flex-direction: row;
+		flex-shrink: 0;
+		align-items: center;
+		gap: $s-3;
+		min-height: $row;
+	}
+
+	.storage-title
+	{
+		flex-grow: 1;
+		min-width: 0;
+		font-size: $fs-title;
+		font-weight: 600;
+		color: $text;
+	}
+
+	.storage-copy, .storage-risk, .storage-message
+	{
+		flex-shrink: 0;
+		font-size: $fs-body;
+		line-height: 19px;
+		color: $text-2;
+	}
+
+	.storage-risk { color: $text; }
+	.storage-message
+	{
+		color: $green;
+		&.pending { color: $amber; }
+		&.error { color: $red-text; }
+	}
+
+	.storage-details, .storage-summary
+	{
+		flex-direction: column;
+		flex-shrink: 0;
+	}
+
+	.storage-summary
+	{
+		padding: $s-3;
+		gap: $s-2;
+		background-color: $bg-raised;
+		margin-bottom: $s-4;
+	}
+
+	.storage-details > .storage-title { margin-bottom: $s-2; }
+	.storage-file
+	{
+		flex-direction: row;
+		flex-wrap: wrap;
+		align-items: center;
+		min-height: $row;
+		column-gap: $s-3;
+		padding: $s-1 $s-2;
+		&.alt { background-color: $tone-alt; }
+	}
+
+	.storage-name { width: 36%; min-width: 104px; color: $text-2; }
+	.storage-path { font-family: $font-ui; font-size: $fs-label; color: $text; }
+	.hidden { display: none; }
+}

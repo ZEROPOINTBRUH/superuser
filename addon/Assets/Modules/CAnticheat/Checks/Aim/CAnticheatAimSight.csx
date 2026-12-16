@@ -28,15 +28,20 @@ public sealed class CAnticheatAimSight
 	int _count;
 	int _budget;
 
-	/// <summary>
-	/// Starts a tick's round over the players online (<paramref name="count"/>): <see cref="Picks"/> then says which of
-	/// them to look at, at most <paramref name="budget"/>, carrying on where the last round stopped.
-	/// </summary>
-	public void Round( int count, int budget )
+	/// <summary>Leave fires through this time out, even for players not visited during a slowdown.</summary>
+	public double SkipThrough { get; private set; }
+
+	/// <summary>Starts a round of at most <paramref name="budget"/> players when the host's view history is reliable.</summary>
+	public bool Round( CAnticheatCheck check, double now, int budget )
 	{
-		_count = Math.Max( count, 1 );
+		var module = check.Runtime as CAnticheatModule;
+		if ( module is null || !module.AimReady ) return false;
+		SkipThrough = module.AimHealth.ResumeAt;
+		Refresh( Game.ActiveScene, now );
+		_count = Math.Max( Connection.All.Count, 1 );
 		_budget = Math.Max( budget, 1 );
 		_start = _start % _count;
+		return true;
 	}
 
 	/// <summary>Whether the round looks at the player at <paramref name="index"/> in the list of players online.</summary>

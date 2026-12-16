@@ -24,7 +24,7 @@ public sealed class SuperuserArgumentDescriptor
 	public double Minimum { get; private set; }
 	public double Maximum { get; private set; }
 
-	/// <summary>The accepted values of a choice argument, matched without case (a copy).</summary>
+	/// <summary>Accepted values for a choice, or non-binding suggestions for text (a copy).</summary>
 	public List<string> Choices => _choices.ToList();
 
 	List<string> _choices = new List<string>();
@@ -85,6 +85,18 @@ public sealed class SuperuserArgumentDescriptor
 		}
 
 		return argument;
+	}
+
+	/// <summary>Offer these single-word values without restricting what the player can type.</summary>
+	public void SuggestText( List<string> values )
+	{
+		if ( Kind != SuperuserArgumentKind.Text ) throw new Exception( "Only text arguments take suggestions." );
+		_choices.Clear();
+		foreach ( var value in values )
+		{
+			if ( _choices.Count >= MaximumChoices ) break;
+			if ( SuperuserKey.IsValid( value ) ) _choices.Add( value );
+		}
 	}
 
 	/// <summary>Marks the argument as optional.</summary>

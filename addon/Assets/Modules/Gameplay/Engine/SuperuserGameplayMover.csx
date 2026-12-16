@@ -20,6 +20,7 @@ public sealed class SuperuserGameplayMover
 		values[SuperuserGameplayMovement.Jump] = SuperuserGameplaySettings.Whole( SuperuserGameplaySettings.JumpSpeed, player, 3000 );
 		values[SuperuserGameplayMovement.Acceleration] = Milliseconds( SuperuserGameplaySettings.Acceleration, player );
 		values[SuperuserGameplayMovement.Deceleration] = Milliseconds( SuperuserGameplaySettings.Deceleration, player );
+		values[SuperuserGameplayMovement.Scale] = (int)Math.Round( SuperuserGameplayLimits.Scale( player, true ) * 100.0 );
 	}
 
 	static int Milliseconds( string key, Connection player ) => (int)Math.Clamp( Math.Round( (double)SuperuserGameplaySettings.Number( key, player ) * 1000.0 ), 0.0, 5000.0 );
@@ -45,6 +46,7 @@ public sealed class SuperuserGameplayMover
 			SuperuserGameplayMovement.Find( text, _localId, _values );
 		}
 
+		SuperuserGameplayLimits.ClampScale( player.GameObject, _values[SuperuserGameplayMovement.Scale] / 100f );
 		Set( controller );
 	}
 

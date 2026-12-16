@@ -69,6 +69,7 @@ public sealed class SuperuserMenuHostFeed : SuperuserMenuFeed
 			{
 				var result = SuperuserCommandRunner.Run( host.State, host, Connection.Local, request.Command );
 				if ( result.Outcome == "success" ) request.Undo = result.Undo;
+				request.Listing = result.Listing;
 				menu.Answer( request.Request, result.Outcome == "success", result.Message );
 				break;
 			}
@@ -211,7 +212,11 @@ public sealed class SuperuserMenuHostFeed : SuperuserMenuFeed
 			var index = _commandIds.IndexOf( SuperuserMenuHostRows.Text( answer, "id" ) );
 			if ( index < 0 ) return;
 			var result = menu.Result( _commandRequests[index] );
-			if ( result is not null ) result.Undo = SuperuserMenuHostRows.Text( answer, "undo" );
+			if ( result is not null )
+			{
+				result.Undo = SuperuserMenuHostRows.Text( answer, "undo" );
+				result.Listing = answer["listing"] as JsonObject;
+			}
 			menu.Answer( _commandRequests[index], SuperuserMenuHostRows.Text( answer, "outcome" ) == "success", SuperuserMenuHostRows.Text( answer, "text" ) );
 			_commandIds.RemoveAt( index );
 			_commandRequests.RemoveAt( index );

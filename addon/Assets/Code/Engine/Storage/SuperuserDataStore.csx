@@ -31,6 +31,33 @@ public sealed class SuperuserDataStore : SuperuserStore
 		}
 	}
 
+	/// <summary>Retry only the unwritten suffix of a batch. Never truncate an earlier day's entries.</summary>
+	public string Append( string path, string text, long expected )
+	{
+		try
+		{
+			var bytes = Encoding.UTF8.GetBytes( text );
+			var slash = path.LastIndexOf( '/' );
+			if ( slash > 0 ) FileSystem.Data.CreateDirectory( path.Substring( 0, slash ) );
+			var present = FileSystem.Data.FileExists( path ) ? FileSystem.Data.FileSize( path ) : 0L;
+			if ( present < expected || present > expected + bytes.Length ) return $"Unexpected size for {path}.";
+			var written = (int)(present - expected);
+			if ( written > 0 )
+			{
+				var current = FileSystem.Data.ReadAllBytes( path );
+				if ( !current.Slice( (int)expected ).SequenceEqual( bytes.AsSpan( 0, written ) ) ) return $"Unrecognized partial write in {path}.";
+			}
+			if ( written < bytes.Length )
+			{
+				var stream = FileSystem.Data.OpenWrite( path, FileMode.Append );
+				try { stream.Write( bytes, written, bytes.Length - written ); }
+				finally { stream.Dispose(); }
+			}
+			return FileSystem.Data.FileSize( path ) == expected + bytes.Length ? null : $"Append failed for {path}.";
+		}
+		catch ( Exception e ) { return path + ": " + e.Message; }
+	}
+
 	public override long Size( string path )
 	{
 		try
@@ -56,11 +83,19 @@ public sealed class SuperuserDataStore : SuperuserStore
 		}
 	}
 
+	// During import and startup a failed listing must not look like an empty data set.
+	public List<string> ListRequired( string folder, bool directories )
+	{
+		if ( !FileSystem.Data.DirectoryExists( folder ) ) return new List<string>();
+		if ( directories ) return FileSystem.Data.FindDirectory( folder, "*", false ).ToList();
+		return FileSystem.Data.FindFile( folder, "*", false ).ToList();
+	}
+
 	public override List<string> Files( string folder )
 	{
 		try
 		{
-			return FileSystem.Data.DirectoryExists( folder ) ? FileSystem.Data.FindFile( folder, "*", false ).ToList() : new List<string>();
+			return ListRequired( folder, false );
 		}
 		catch ( Exception )
 		{
@@ -72,7 +107,7 @@ public sealed class SuperuserDataStore : SuperuserStore
 	{
 		try
 		{
-			return FileSystem.Data.DirectoryExists( folder ) ? FileSystem.Data.FindDirectory( folder, "*", false ).ToList() : new List<string>();
+			return ListRequired( folder, true );
 		}
 		catch ( Exception )
 		{

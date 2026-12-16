@@ -17,6 +17,7 @@ public sealed class SuperuserMapsSection : SuperuserMenuSection
 
 	Sandbox.UI.Panel _body;
 	SuperuserMapsCurrent _current;
+	SuperuserButton _performance;
 	SuperuserSegmented _tabs;
 	SuperuserSegmented _sort;
 	SuperuserTextField _search;
@@ -62,7 +63,11 @@ public sealed class SuperuserMapsSection : SuperuserMenuSection
 		_body = body;
 		body.AddClass( "maps" );
 		body.StyleSheet.Load( StyleSheetPath );
-		body.AddChild( new Sandbox.UI.Label( SuperuserLocale.Text( "Maps" ) ) ).AddClass( "maps-heading" );
+		var header = body.AddChild<Sandbox.UI.Panel>( "maps-header" );
+		header.AddChild( new Sandbox.UI.Label( SuperuserLocale.Text( "Maps" ) ) ).AddClass( "maps-heading" );
+		System.Action monitor = () => { SuperuserMenuSections.Go( _body, "performance", "" ); };
+		_performance = header.AddChild( new SuperuserButton( SuperuserLocale.Text( "Performance" ), "secondary", monitor ) );
+		_performance.AddClass( "hidden" );
 		System.Action restart = () => { Confirm( true ); };
 		System.Action cancel = Cancel;
 		_current = body.AddChild( new SuperuserMapsCurrent( restart, cancel ) );
@@ -162,6 +167,8 @@ public sealed class SuperuserMapsSection : SuperuserMenuSection
 			_shownSeen = seen is null ? -1 : seen.Version;
 			_shownLookup = _lookup.Version;
 			_shownData = data.Version();
+			var root = SuperuserMenuSections.Root( _body );
+			if ( root is not null ) _performance.SetClass( "hidden", !root.Slots.Any( slot => slot.Id == "performance" && slot.Allowed ) );
 			Refused( seen );
 			Fill( net, seen, data );
 			_current.Status( seen, _refusal, true );

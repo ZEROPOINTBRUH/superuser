@@ -26,6 +26,7 @@ public sealed class SuperuserGameplayHooks : Component, Component.IDamageable.IE
 	/// </summary>
 	public const string FlungTag = "superuser_flung";
 
+	public SuperuserGameplayLimits Limits { get; private set; } = new SuperuserGameplayLimits();
 	Dictionary<string, float> _toldAt = new Dictionary<string, float>();
 	// The attackers of the player blasts going off right now, innermost last (cleared when a frame left one behind)
 	List<GameObject> _chain;
@@ -145,6 +146,7 @@ public sealed class SuperuserGameplayHooks : Component, Component.IDamageable.IE
 	{
 		if ( !SuperuserHost.IsHostMachine() ) return;
 		Flung();
+		Limits.Tick( Scene );
 		if ( _savedAt >= 0f && RealTime.Now - _savedAt > SaveSeconds ) TakeBackSaved();
 		TakeFires();
 	}
@@ -404,7 +406,7 @@ public sealed class SuperuserGameplayHooks : Component, Component.IDamageable.IE
 	{
 		if ( e.Cancelled || !SuperuserHost.IsHostMachine() || e.Player is null ) return;
 		var owner = e.Player.Network.Owner;
-		if ( owner is null || Superuser.SettingBoolFor( SuperuserGameplaySettings.AllowCarry, owner ) ) return;
+		if ( owner is null || SuperuserGameplayLimits.Allowed( SuperuserGameplaySettings.AllowCarry, owner ) ) return;
 		e.Cancelled = true;
 		Tell( owner, "carry", "You can't carry props here." );
 	}
@@ -412,31 +414,43 @@ public sealed class SuperuserGameplayHooks : Component, Component.IDamageable.IE
 	{
 		if ( e.Cancelled || !SuperuserHost.IsHostMachine() || e.Player is null || e.Spawner is null ) return;
 		var refusal = SuperuserGameplaySpawns.Refusal( e.Player, e.Spawner );
+		if ( refusal is null ) refusal = Limits.Spawn( e );
 		if ( refusal is null ) return;
 		e.Cancelled = true;
 		Tell( e.Player, "spawn", refusal );
 	}
 
-	// A dupe is judged on what it actually spawned: anything the player's rank may not spawn takes the whole dupe away
 	public void OnPostSpawn( Global.ISpawnEvents.PostSpawnData e )
 	{
-		if ( !SuperuserHost.IsHostMachine() || e.Player is null || e.Objects is null || e.Spawner is not DuplicatorSpawner ) return;
-		var refusal = SuperuserGameplaySpawns.SpawnedRefusal( e.Player, e.Objects );
-		if ( refusal is null ) return;
-		foreach ( var go in e.Objects )
-			if ( go is not null && go.IsValid() ) go.Destroy();
-		Tell( e.Player, "spawn", SuperuserGameplaySpawns.DupeLine( refusal ) );
+		if ( !SuperuserHost.IsHostMachine() || e.Player is null || e.Objects is null ) return;
+		var dupe = e.Spawner is DuplicatorSpawner;
+		var denied = dupe ? SuperuserGameplaySpawns.SpawnedRefusal( e.Player, e.Objects ) : null;
+		var refusal = denied is null ? Limits.Placed( e.Player, e.Objects, dupe ) : SuperuserGameplaySpawns.DupeLine( denied );
+		if ( refusal is not null ) Reject( e.Player, e.Objects, refusal );
+	}
+
+	public void OnPostToolAction( IToolActionEvents.PostActionData e )
+	{
+		if ( !SuperuserHost.IsHostMachine() || e.Player is null || e.CreatedObjects is null || e.CreatedObjects.Count == 0 ) return;
+		var refusal = Limits.Placed( e.Player, e.CreatedObjects, false );
+		if ( refusal is not null ) Reject( e.Player, e.CreatedObjects, refusal );
+	}
+
+	void Reject( Connection player, List<GameObject> objects, string reason )
+	{
+		foreach ( var go in objects )
+			if ( go is not null && go.IsValid() && !go.IsDestroyed ) go.Destroy();
+		Tell( player, "spawn", reason );
 	}
 
 	public void OnToolAction( IToolActionEvents.ActionData e )
 	{
 		if ( e.Cancelled || !SuperuserHost.IsHostMachine() || e.Player is null || e.Tool is null ) return;
 		var name = SuperuserGameplayNames.Normal( ToolName( e.Tool ) );
-		var allowed = Superuser.SettingFor( SuperuserGameplaySettings.ToolsAllowed, e.Player );
-		var denied = Superuser.SettingFor( SuperuserGameplaySettings.ToolsDenied, e.Player );
-		if ( SuperuserGameplayNames.Allows( name, allowed, denied ) ) return;
+		var refusal = SuperuserGameplayLimits.ToolAllowed( e.Player, name ) ? Limits.Tool( e ) : $"You can't use the {name} tool here.";
+		if ( refusal is null ) return;
 		e.Cancelled = true;
-		Tell( e.Player, "tool", $"You can't use the {name} tool here." );
+		Tell( e.Player, "tool", refusal );
 	}
 
 	/// <summary>A toolgun mode's name: its type's name ("RemoverTool").</summary>
@@ -448,6 +462,7 @@ public sealed class SuperuserGameplayHooks : Component, Component.IDamageable.IE
 
 	static bool WeaponAllowed( Connection owner, string name )
 	{
+		if ( Superuser.SettingBoolFor( SuperuserGameplayLimits.BypassRules, owner ) ) return true;
 		var allowed = Superuser.SettingFor( SuperuserGameplaySettings.WeaponsAllowed, owner );
 		var denied = Superuser.SettingFor( SuperuserGameplaySettings.WeaponsDenied, owner );
 		return SuperuserGameplayNames.Allows( name, allowed, denied );

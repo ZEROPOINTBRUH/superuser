@@ -21,12 +21,13 @@ public static class SuperuserGameplayCommands
 	public static void Register()
 	{
 		Toggle( "allownoclip", "noclip", "Allow or deny noclip server-wide, or for one rank.", true );
-		Toggle( "allowbuild", "build", "Allow or deny building blocks server-wide.", false );
+		Toggle( "allowbuild", "build", "Allow or deny building blocks server-wide or for one rank.", true );
 		Toggle( "allowcarry", "carry", "Allow or deny carrying props by hand server-wide, or for one rank.", true );
 		Toggle( "allowdrive", "drive", "Allow or deny driving props server-wide.", false );
 		Toggle( "allowpvp", "pvp", "Allow or deny player-vs-player damage server-wide.", false );
 		Toggle( "allowgodmode", "godmode", "Allow or deny Sandbox's god mode command server-wide.", false );
-		Toggle( "allowphysgunplayers", "physgunplayers", "Allow or deny physgunning players server-wide.", false );
+		Toggle( "allowphysgunplayers", "physgunplayers", "Allow or deny lifting players server-wide or for one rank. Leave Sandbox enabled for rank exceptions.", true );
+		SuperuserGameplayZones.Register();
 		Toggle( "chatalerts", "quietchat", "Turn Superuser staff chat notifications (CAnticheat, join alerts, save notices) on or off.", false );
 		Toggle( "acalerts", "canticheatalerts", "Turn CAnticheat staff chat alerts on or off.", false );
 		Superuser.Command( new SuperuserCommandDescriptor( "allowspawn", SuperuserPermissions.SettingsEdit,
@@ -62,12 +63,13 @@ public static class SuperuserGameplayCommands
 		switch ( command )
 		{
 			case "allownoclip": RunToggle( caller, "sandbox.allow.noclip", SuperuserGameplaySettings.AllowNoclip ); return;
-			case "allowbuild": RunToggle( caller, "sandbox.allow.builder", null ); return;
+			case "allowbuild": RunToggle( caller, "sandbox.allow.builder", SuperuserGameplayLimits.Build ); return;
+			case "propzone": SuperuserGameplayZones.Run( caller ); return;
 			case "allowcarry": RunToggle( caller, "sandbox.carry", SuperuserGameplaySettings.AllowCarry ); return;
 			case "allowdrive": RunToggle( caller, "sandbox.allow.drive", null ); return;
 			case "allowpvp": RunToggle( caller, "sandbox.allow.pvp", null ); return;
 			case "allowgodmode": RunToggle( caller, "sandbox.allow.godmode", null ); return;
-			case "allowphysgunplayers": RunToggle( caller, "sandbox.allow.physgunplayers", null ); return;
+			case "allowphysgunplayers": RunToggle( caller, "sandbox.allow.physgunplayers", SuperuserGameplayLimits.Lift ); return;
 			case "chatalerts": RunModuleToggle( caller, SuperuserCoreSettings.AlertsChat ); return;
 			case "acalerts": RunModuleToggle( caller, "canticheat.alerts" ); return;
 			case "allowspawn": RunSpawn( caller ); return;

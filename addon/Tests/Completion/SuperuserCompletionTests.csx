@@ -32,7 +32,35 @@ public static class SuperuserCompletionTests
 
 		var reason = SuperuserCompletion.Suggest( "/ban Bigby 1d being very rude", 29, catalog, players );
 		Check( failures, "the remainder keeps its help", reason.ArgumentIndex == 2 && reason.Suggestions.Count == 0 && reason.ArgumentHint.StartsWith( "reason: Why." ) );
+		Zones( failures, players );
 		return failures;
+	}
+
+	static void Zones( List<string> failures, List<SuperuserPlayerCandidate> players )
+	{
+		var names = SuperuserArgumentDescriptor.Text( "name", "Area name." ).Optional();
+		var saved = new List<string>();
+		for ( int i = 0; i < 32; i++ ) saved.Add( "area" + i );
+		names.SuggestText( saved );
+		var zones = new SuperuserCommandDescriptor( "propzone", "gameplay.zones", "Prop-free areas.", SuperuserExecutionPolicy.ChangesState )
+			.Argument( SuperuserArgumentDescriptor.Choice( "action", "What to do.", new List<string> { "edit", "remove", "list", "save", "cancel" } ) )
+			.Argument( names );
+		var catalog = new List<SuperuserCommandDescriptor> { zones };
+		foreach ( var action in new[] { "edit", "remove" } )
+		{
+			var prefix = "/propzone " + action + " ";
+			var all = SuperuserCompletion.Suggest( prefix, prefix.Length, catalog, players );
+			Check( failures, action + " offers all saved names", string.Join( ",", all.Suggestions ) == string.Join( ",", saved ) );
+			var match = SuperuserCompletion.Suggest( prefix + "AREA31 #39DCAC 256", prefix.Length + 6, catalog, players );
+			Check( failures, action + " replaces only the name", match.ReplaceStart == prefix.Length && match.ReplaceEnd == prefix.Length + 6 && string.Join( ",", match.Suggestions ) == "area31" );
+		}
+		foreach ( var action in new[] { "list", "save", "cancel" } )
+			Check( failures, action + " needs no name", SuperuserCompletion.Suggest( "propzone " + action + " ", 100, catalog, players ).Suggestions.Count == 0 );
+		Check( failures, "a new zone name is not restricted to the saved list", SuperuserArgumentParser.Parse( zones, new List<string> { "edit", "courtyard" }, players ).IsSuccess );
+		names.SuggestText( new List<string> { "courtyard" } );
+		Check( failures, "replacing the map drops old names", string.Join( ",", SuperuserCompletion.Suggest( "propzone remove ", 16, catalog, players ).Suggestions ) == "courtyard" );
+		catalog.Clear();
+		Check( failures, "no zone command means no names", SuperuserCompletion.Suggest( "propzone edit ", 14, catalog, players ).Suggestions.Count == 0 );
 	}
 
 	static void Check( List<string> failures, string what, bool ok )

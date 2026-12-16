@@ -25,6 +25,14 @@ public sealed class SuperuserGameplayModule : SuperuserModule
 
 	public override void OnCommand( string command, Connection caller ) => SuperuserGameplayCommands.Run( command, caller );
 
+	public override void OnLeave( Connection player )
+	{
+		var net = SuperuserGameplayNet.Find( Game.ActiveScene );
+		if ( net is null ) return;
+		var hooks = net.Components.Get<SuperuserGameplayHooks>();
+		if ( hooks is not null ) hooks.Limits.Left( player );
+	}
+
 	public override void OnSettingChanged( string key )
 	{
 		var net = SuperuserGameplayNet.Find( Game.ActiveScene );

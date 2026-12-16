@@ -11,6 +11,7 @@ public sealed class SuperuserPrefixesModule : SuperuserModule
 
 	/// <summary>Give existing prefixes to players of a lower rank, or take them away.</summary>
 	public const string AssignPermission = "prefixes.assign";
+	public const string PlayerList = "prefixes.player";
 
 	public const string BodyTagSetting = "prefixes.bodytag";
 	public const string DistanceSetting = "prefixes.distance";
@@ -34,6 +35,7 @@ public sealed class SuperuserPrefixesModule : SuperuserModule
 		Superuser.Permission( AssignPermission, "Assign prefixes", "Give players of a lower rank an existing prefix that no rank at or above yours wears, or take theirs away; /prefixes lists them.", "moderator" );
 		Settings();
 		SuperuserPrefixesCommands.Register();
+		Superuser.MenuList( PlayerList, AssignPermission );
 		var net = SuperuserPrefixesNet.Ensure( Game.ActiveScene );
 		if ( net.Host is null ) throw new Exception( "Prefixes start only on the host." );
 	}
@@ -59,6 +61,15 @@ public sealed class SuperuserPrefixesModule : SuperuserModule
 		if ( net is null ) return;
 		net.Halt();
 		net.GameObject.Destroy();
+	}
+
+	/// <summary>The personal override and available choices for one profile, even if the player is offline.</summary>
+	public override string MenuPage( Connection caller, string list, string key, string search, int page )
+	{
+		if ( list != PlayerList || !SuperuserSteamId.IsValid( key ) || page != 0 ) return null;
+		var net = SuperuserPrefixesNet.Find( Game.ActiveScene );
+		if ( net is null || net.Host is null ) return null;
+		return SuperuserPrefixesPlayerCommands.Choices( net.Host, caller, key );
 	}
 
 	public override void OnCommand( string command, Connection caller )

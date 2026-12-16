@@ -3,9 +3,8 @@
 /// can't read a ConVar's type, range or value through <c>ServerSettings.Setting.Property</c>. Each has its kind,
 /// [Range], [Step], an enum's names, its default and the group and section of Sandbox's settings page, and
 /// <see cref="Read"/> reads its current value through the typed static that holds it (all but the limits).
-/// Mirrors facepunch.sandbox as of sbox-public 7ab9f3d6a (2026-11-27), game package 19c4ebf82daa6017-5512b14f8890cdd3:
-/// the 35 properties with ConVarFlags.Replicated | Server | GameSetting. A setting Sandbox adds later is still listed,
-/// as text without its current value, until it is added here.
+/// Mirrors the 36 replicated server game settings in facepunch.sandbox (2026-12-16). New or third-party settings
+/// are listed as text without a current value and are never replayed.
 /// </summary>
 public static class SuperuserSandboxSettingTable
 {
@@ -13,7 +12,7 @@ public static class SuperuserSandboxSettingTable
 	const string World = "Sandbox: Gameplay · World";
 	const string Props = "Sandbox: Gameplay · Props";
 	const string Driving = "Sandbox: Gameplay · Prop Driving";
-	const string Limits = "Sandbox: Limits";
+	const string Limits = "Sandbox: Limits · Per-player ceilings for all ranks";
 	const string Other = "Sandbox: Other";
 	const int ReadPlaces = 5;
 
@@ -43,21 +42,22 @@ public static class SuperuserSandboxSettingTable
 			case "sandbox.drive.physics": return new SuperuserSandboxSetting( key, "choice", 0, 0, 0, "Disabled,PerPlayer,Forced", "PerPlayer", Driving );
 			case "sandbox.drive.speed": return Number( key, 50, 2000, 10, "300", Driving );
 			case "sandbox.drive.sprint": return Number( key, 1, 10, 0.01, "1.66", Driving );
-			case "sandbox.limit.props": return Limit( key, 1024, "-1" );
-			case "sandbox.limit.explosives": return Limit( key, 16, "-1" );
-			case "sandbox.limit.constraints": return Limit( key, 512, "-1" );
-			case "sandbox.limit.balloons": return Limit( key, 64, "-1" );
-			case "sandbox.limit.emitters": return Limit( key, 64, "-1" );
-			case "sandbox.limit.thrusters": return Limit( key, 64, "-1" );
-			case "sandbox.limit.hoverballs": return Limit( key, 32, "-1" );
-			case "sandbox.limit.wheels": return Limit( key, 32, "-1" );
-			case "sandbox.limit.cameras": return Limit( key, 64, "-1" );
-			case "sandbox.limit.dynamite": return Limit( key, 64, "-1" );
-			case "sandbox.limit.lights": return Limit( key, 128, "-1" );
-			case "sandbox.limit.npcs": return Limit( key, 64, "-1" );
-			case "sandbox.limit.vehicles": return Limit( key, 32, "-1" );
-			case "sandbox.limit.ragdolls": return Limit( key, 64, "-1" );
-			case "sandbox.limit.builder": return Limit( key, 8196, "4096" );
+			case "sandbox.limit.props": return Limit( key, 400, "200" );
+			case "sandbox.limit.explosives": return Limit( key, 48, "24" );
+			case "sandbox.limit.constraints": return Limit( key, 2000, "1000" );
+			case "sandbox.limit.balloons": return Limit( key, 200, "100" );
+			case "sandbox.limit.emitters": return Limit( key, 40, "20" );
+			case "sandbox.limit.thrusters": return Limit( key, 100, "50" );
+			case "sandbox.limit.hoverballs": return Limit( key, 100, "50" );
+			case "sandbox.limit.wheels": return Limit( key, 100, "50" );
+			case "sandbox.limit.cameras": return Limit( key, 20, "10" );
+			case "sandbox.limit.dynamite": return Limit( key, 20, "10" );
+			case "sandbox.limit.lights": return Limit( key, 16, "8" );
+			case "sandbox.limit.npcs": return Limit( key, 20, "10" );
+			case "sandbox.limit.vehicles": return Limit( key, 8, "4" );
+			case "sandbox.limit.ragdolls": return Limit( key, 20, "10" );
+			case "sandbox.limit.builder": return Limit( key, 8196, "512" );
+			case "sandbox.limit.entities": return Limit( key, 200, "100" );
 			case "sandbox.developer.entities": return Flag( key, "false", Other );
 			case "sandbox.ownership.checks": return Flag( key, "false", Other );
 		}
@@ -112,13 +112,14 @@ public static class SuperuserSandboxSettingTable
 	static string Bool( bool value ) => value ? "true" : "false";
 
 	// A float ConVar without its float noise (1.66f reads 1.6599999…): Sandbox's steps go down to 0.01
-	static string Float( float value ) => SuperuserArgumentParser.Format( Math.Round( (double)value, ReadPlaces ) );
+	static string Float( float value ) =>
+		double.IsFinite( (double)value ) ? SuperuserArgumentParser.Format( Math.Round( (double)value, ReadPlaces ) ) : "";
 
 	static string DrivePhysics()
 	{
 		var mode = Player.DrivePhysics;
 		if ( mode == DrivePhysicsMode.Disabled ) return "Disabled";
 		if ( mode == DrivePhysicsMode.Forced ) return "Forced";
-		return "PerPlayer";
+		return mode == DrivePhysicsMode.PerPlayer ? "PerPlayer" : "";
 	}
 }

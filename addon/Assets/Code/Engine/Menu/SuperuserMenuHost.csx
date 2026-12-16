@@ -53,6 +53,7 @@ public sealed class SuperuserMenuHost
 
 	/// <summary>The players seen across sessions (names, first and last seen, addresses).</summary>
 	public SuperuserSeenBook Seen => _seen.Book;
+	public bool CanConvert => _seen.CanConvert && !Audit.IsLoading && !Audit.Exporting;
 
 	/// <summary>The audit log as the Logs section reads it.</summary>
 	public SuperuserMenuAudit Audit { get; private set; } = new SuperuserMenuAudit();

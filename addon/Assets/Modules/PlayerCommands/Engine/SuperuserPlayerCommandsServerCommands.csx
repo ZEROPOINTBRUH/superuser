@@ -9,7 +9,7 @@ public static class SuperuserPlayerCommandsServerCommands
 		var server = world.Server;
 		switch ( command )
 		{
-			case "cleanup": Cleanup( net ); return;
+			case "cleanup": world.Cleanup.Start( net.Scene, caller ); return;
 			case "undospawns": UndoSpawns( world ); return;
 			case "map":
 			case "restart":
@@ -22,52 +22,6 @@ public static class SuperuserPlayerCommandsServerCommands
 		}
 
 		SuperuserPlayerCommandsScheduleCommands.Run( server, caller, command );
-	}
-
-	static void Cleanup( SuperuserPlayerCommandsNet net )
-	{
-		if ( !Superuser.HasArg( "target" ) )
-		{
-			var cleanup = net.Scene.GetSystem<CleanupSystem>();
-			if ( cleanup is null || !cleanup.HasBaseline )
-			{
-				Superuser.Refuse( "unsupported", "Sandbox's cleanup isn't ready on this map yet." );
-				return;
-			}
-
-			cleanup.Cleanup();
-			Superuser.Reply( "Cleaned up the map: everything players spawned is gone and broken map props are back." );
-			return;
-		}
-
-		var target = Superuser.ArgConnection( "target" );
-		if ( target is null )
-		{
-			Superuser.Refuse( "notfound", "That player isn't online any more." );
-			return;
-		}
-
-		var owned = new List<GameObject>();
-		foreach ( var ownable in net.Scene.GetAllComponents<Ownable>() )
-			if ( ownable.Owner is not null && ownable.Owner.Id == target.Id ) owned.Add( ownable.GameObject );
-		var cleaning = new CleanupEvent { Client = target, Objects = owned };
-		net.Scene.RunEvent<ICleanupEvents>( listener => listener.OnCleaningUp( cleaning ) );
-		if ( cleaning.Cancelled )
-		{
-			Superuser.Refuse( "cancelled", $"Something on the server stopped the cleanup of {target.DisplayName}'s things." );
-			return;
-		}
-
-		var removed = 0;
-		foreach ( var item in owned )
-		{
-			if ( !item.IsValid() ) continue;
-			item.Destroy();
-			removed++;
-		}
-
-		if ( removed == 0 ) Superuser.Refuse( "nochange", $"{target.DisplayName} has nothing spawned." );
-		else Superuser.Reply( $"Removed {removed} of {target.DisplayName}'s things." );
 	}
 
 	static void UndoSpawns( SuperuserPlayerCommandsWorld world )

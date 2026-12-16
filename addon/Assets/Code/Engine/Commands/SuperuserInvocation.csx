@@ -14,6 +14,9 @@ public sealed class SuperuserInvocation
 
 	public SuperuserArguments Arguments { get; private set; }
 
+	/// <summary>Optional private listing for the caller's UI, alongside the plain console reply.</summary>
+	public JsonObject Listing { get; set; }
+
 	/// <summary>"" while it hasn't refused; else an audit outcome other than success (nochange, invalid, failed, ...).</summary>
 	public string Refusal { get; private set; } = "";
 

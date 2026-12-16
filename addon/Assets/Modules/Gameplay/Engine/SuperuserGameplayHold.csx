@@ -22,7 +22,9 @@ public sealed class SuperuserGameplayHold : GameObjectSystem, Component.ISceneSt
 			_net = SuperuserGameplayNet.Find( Scene );
 		}
 
-		if ( _net is not null && _net.IsValid() ) _net.HoldNoclip();
+		if ( _net is null || !_net.IsValid() ) return;
+		_net.HoldNoclip();
+		_net.ZoneEditor.Capture( _net );
 	}
 
 	public void End()

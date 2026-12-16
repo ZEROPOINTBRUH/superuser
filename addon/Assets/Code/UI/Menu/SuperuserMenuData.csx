@@ -71,7 +71,7 @@ public sealed class SuperuserMenuData
 		_problems.Clear();
 		_activity.Clear();
 		_commands.Clear();
-		_settings.Clear();
+		ClearSettings();
 		_modules.Clear();
 		_results.Clear();
 		_pages.Clear();
@@ -106,6 +106,15 @@ public sealed class SuperuserMenuData
 
 	/// <summary>The settings this player may see, for the palette and the Settings section.</summary>
 	public List<SuperuserMenuSetting> Settings() => _settings;
+
+	/// <summary>The settings snapshot changes much less often than the player and activity feeds.</summary>
+	public int SettingsVersion { get; private set; }
+
+	public void ClearSettings()
+	{
+		_settings.Clear();
+		SettingsVersion++;
+	}
 
 	/// <summary>The modules installed on the server (a running module's section is in the rail).</summary>
 	public List<SuperuserMenuModule> Modules() => _modules;

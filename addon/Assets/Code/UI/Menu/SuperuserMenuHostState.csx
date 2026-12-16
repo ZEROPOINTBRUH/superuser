@@ -133,8 +133,8 @@ public static class SuperuserMenuHostState
 	// The settings this admin may change, with their values
 	static void Settings( SuperuserMenuData menu, JsonArray array )
 	{
+		menu.ClearSettings();
 		var settings = menu.Settings();
-		settings.Clear();
 		for ( int i = 0; i < array.Count && i < MostRows; i++ )
 		{
 			if ( array[i] is not JsonObject json ) continue;
@@ -153,6 +153,15 @@ public static class SuperuserMenuHostState
 			setting.Default = SuperuserMenuHostRows.Text( json, "default" );
 			var source = json["value"] is not null ? "value" : json["last"] is not null ? "last" : "default";
 			setting.Value = SuperuserMenuHostRows.Text( json, source );
+			if ( json["overrides"] is JsonArray overrides )
+			{
+				for ( int j = 0; j < overrides.Count && j < SuperuserSettingValues.MaximumOverrides; j++ )
+				{
+					if ( overrides[j] is not JsonObject entry || entry["value"] is not JsonValue value ) continue;
+					var rank = SuperuserMenuHostRows.Text( entry, "rank" );
+					if ( rank != "" ) setting.SetOverride( rank, SuperuserMenuHostRows.Value( value ) );
+				}
+			}
 			settings.Add( setting );
 		}
 	}

@@ -14,24 +14,27 @@ public static class SuperuserSeenFormat
 	public static JsonObject Write( SuperuserSeenBook book, long now )
 	{
 		var players = new JsonArray();
-		foreach ( var player in book.All() )
-		{
-			var json = new JsonObject();
-			json["id"] = JsonValue.Create( player.SteamId );
-			json["name"] = JsonValue.Create( player.Name );
-			json["names"] = SuperuserJson.TextArray( player.Names() );
-			json["first"] = JsonValue.Create( player.First );
-			json["last"] = JsonValue.Create( player.Last );
-			json["sessions"] = JsonValue.Create( (long)player.Sessions );
-			json["playtime"] = JsonValue.Create( player.Playtime + (player.Since > 0 && now > player.Since ? now - player.Since : 0) );
-			json["addresses"] = SuperuserJson.TextArray( player.Addresses() );
-			json["addressTimes"] = LongArray( player.AddressTimes() );
-			players.Add( json );
-		}
+		foreach ( var player in book.All() ) players.Add( WritePlayer( player, now ) );
 
 		var data = new JsonObject();
 		data["players"] = players;
 		return data;
+	}
+
+	/// <summary>Snapshots a session without ending it or adding its time to the live record twice.</summary>
+	public static JsonObject WritePlayer( SuperuserSeenPlayer player, long now )
+	{
+		var json = new JsonObject();
+		json["id"] = JsonValue.Create( player.SteamId );
+		json["name"] = JsonValue.Create( player.Name );
+		json["names"] = SuperuserJson.TextArray( player.Names() );
+		json["first"] = JsonValue.Create( player.First );
+		json["last"] = JsonValue.Create( player.Last );
+		json["sessions"] = JsonValue.Create( (long)player.Sessions );
+		json["playtime"] = JsonValue.Create( player.Playtime + (player.Since > 0 && now > player.Since ? now - player.Since : 0) );
+		json["addresses"] = SuperuserJson.TextArray( player.Addresses() );
+		json["addressTimes"] = LongArray( player.AddressTimes() );
+		return json;
 	}
 
 	public static SuperuserSeenBook Read( JsonObject data )
@@ -39,11 +42,12 @@ public static class SuperuserSeenFormat
 		SuperuserJson.Fields( data, "players", "players" );
 		var book = new SuperuserSeenBook();
 		var players = SuperuserJson.Array( data, "players", SuperuserSeenBook.MaximumPlayers, "players" );
-		for ( var i = 0; i < players.Count; i++ ) book.Add( Player( SuperuserJson.Item( players, i, $"player {i + 1}" ), $"player {i + 1}" ) );
+		for ( var i = 0; i < players.Count; i++ ) book.Add( ReadPlayer( SuperuserJson.Item( players, i, $"player {i + 1}" ), $"player {i + 1}" ) );
 		return book;
 	}
 
-	static SuperuserSeenPlayer Player( JsonObject json, string where )
+	/// <summary>Reads a player snapshot, accepting older records without per-address timestamps.</summary>
+	public static SuperuserSeenPlayer ReadPlayer( JsonObject json, string where )
 	{
 		var hasTimes = json.ContainsKey( "addressTimes" );
 		SuperuserJson.Fields( json, hasTimes ? Schema2Fields : Schema1Fields, where );

@@ -1,0 +1,68 @@
+@import "/Code/UI/Controls/SuperuserPalette.scss";
+
+.server-performance
+{
+	flex-direction: column;
+	gap: $s-3;
+	min-height: 0;
+	font-family: $font-body;
+	font-size: $fs-body;
+	color: $text;
+
+	.hidden { display: none; }
+	.perf-page { flex-grow: 1; flex-basis: 0; flex-direction: column; gap: $s-3; min-width: 0; min-height: 0; overflow-y: scroll; }
+	.perf-tools { flex-wrap: wrap; justify-content: space-between; align-items: center; gap: $s-2; flex-shrink: 0; min-height: $row; }
+	.perf-actions { align-items: center; gap: $s-2; flex-shrink: 0; }
+	.perf-tools > .superuser-segmented { width: auto; flex-grow: 1; flex-basis: 240px; min-width: 0; flex-shrink: 1; }
+	.perf-tools > .superuser-segmented .cell { flex-basis: 0; min-width: 0; padding: 0 $s-1; }
+	> .perf-tools > .superuser-segmented { flex-basis: 354px; }
+	.perf-summary { flex-grow: 1; flex-basis: 0; min-width: 0; white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
+	.performance-props > .perf-tools { margin-bottom: $s-3; }
+	.perf-page .perf-note { flex-shrink: 0; }
+	.perf-page > .superuser-table { min-height: 110px; }
+	.npc-table {
+		.table-row { cursor: default; }
+		.header-cell { font-size: $fs-label; align-items: center; color: $text-2; }
+		.npc-text { flex-grow: 1; flex-basis: 0; min-width: 0; padding: 0 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+		.npc-number { width: 74px; text-align: right; padding: 0 8px; }
+		.npc-action { width: 88px; }
+	}
+	.perf-network { background-color: $bg-well; padding: $s-2 $s-3; font-family: $font-ui; font-size: $fs-label; flex-shrink: 0; }
+	.perf-tools > .perf-network { height: $row; padding: 0 $s-3; align-items: center; }
+	.perf-heading { justify-content: space-between; align-items: center; flex-shrink: 0; font-weight: 600; }
+	.perf-note { color: $text-2; font-size: $fs-label; font-weight: 400; }
+	.bad { color: $amber; }
+	.meters { gap: $s-2; flex-shrink: 0; flex-wrap: wrap; }
+	.meter
+	{
+		flex-direction: column;
+		flex-basis: 134px;
+		flex-grow: 1;
+		gap: $s-1;
+		padding: $s-3;
+		background-color: $bg-well;
+	}
+	.reading { font-family: $font-ui; font-size: 19px; }
+	.history
+	{
+		align-items: flex-end;
+		height: 76px;
+		min-height: 36px;
+		background-color: $bg-well;
+		gap: 2px;
+		padding: $s-2;
+	}
+	.sample { flex-grow: 1; background-color: $text-2; &:hover { background-color: $text; } }
+	.superuser-table { flex-grow: 1; min-height: 0; }
+	.open-profiles .table-row { cursor: pointer; }
+}
+
+.perf-overlay
+{
+	flex-direction: column;
+	gap: $s-1;
+	font-family: $font-ui;
+	font-size: $fs-body;
+	color: $text;
+	flex-shrink: 0;
+}

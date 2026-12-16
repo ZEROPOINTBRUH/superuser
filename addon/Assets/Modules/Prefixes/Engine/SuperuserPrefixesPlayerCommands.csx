@@ -19,7 +19,12 @@ public static class SuperuserPrefixesPlayerCommands
 			return;
 		}
 
-		if ( !MayChange( caller, steamId ) ) return;
+		var refusal = Refusal( caller, steamId );
+		if ( refusal is not null )
+		{
+			Superuser.Refuse( "denied", refusal );
+			return;
+		}
 		var catalog = host.Book.Catalog;
 		if ( set && catalog.Find( id ) is null )
 		{
@@ -84,16 +89,44 @@ public static class SuperuserPrefixesPlayerCommands
 		return players;
 	}
 
-	static bool MayChange( Connection caller, string steamId )
+	static string Refusal( Connection caller, string steamId )
 	{
-		if ( caller is null ) return true;
-		var refusal = !Superuser.Has( caller, SuperuserPrefixesModule.AssignPermission ) ? "You can't do that: giving players prefixes needs prefixes.assign."
+		if ( caller is null ) return null;
+		return !Superuser.Has( caller, SuperuserPrefixesModule.AssignPermission ) ? "You can't do that: giving players prefixes needs prefixes.assign."
 			: caller.SteamId.ToString() == steamId ? "You can't set your own prefix: another staff member sets it, or your rank's prefix shows."
 			: !Superuser.MayAct( caller, SuperuserPrefixesModule.AssignPermission, steamId ) ? "You can't change that player's prefix: their rank is as high as yours or higher."
 			: null;
-		if ( refusal is null ) return true;
-		Superuser.Refuse( "denied", refusal );
-		return false;
+	}
+
+	// A single bounded picker, not the editor's full state or a subscription to its live updates.
+	public static string Choices( SuperuserPrefixesHost host, Connection caller, string steamId )
+	{
+		var item = new JsonObject();
+		var problem = Refusal( caller, steamId ) ?? host.Refusal();
+		if ( problem is not null ) item["problem"] = JsonValue.Create( problem );
+		else
+		{
+			var catalog = host.Book.Catalog;
+			var own = catalog.UserPrefix( steamId ) ?? "";
+			item["own"] = JsonValue.Create( own );
+			item["shown"] = JsonValue.Create( SuperuserPrefixesCommands.Shown( catalog, own ) );
+			var choices = new JsonArray();
+			foreach ( var prefix in catalog.Prefixes() )
+			{
+				if ( host.HigherWearer( caller, prefix.Id, null ) is not null ) continue;
+				var choice = new JsonObject();
+				choice["id"] = JsonValue.Create( prefix.Id );
+				choice["label"] = JsonValue.Create( prefix.Tag != "" ? prefix.Tag : prefix.Name );
+				choices.Add( choice );
+			}
+			item["choices"] = choices;
+		}
+		var root = new JsonObject();
+		root["count"] = JsonValue.Create( 1 );
+		var items = new JsonArray();
+		items.Add( item );
+		root["items"] = items;
+		return root.ToJsonString();
 	}
 
 	static string Who( string steamId )

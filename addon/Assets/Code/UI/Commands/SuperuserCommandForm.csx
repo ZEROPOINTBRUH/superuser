@@ -179,6 +179,12 @@ public sealed class SuperuserCommandForm : Sandbox.UI.Panel
 		_request = 0;
 		if ( result is null ) return;
 		var ok = result.State == "ok";
+		var root = SuperuserMenuSections.Root( this );
+		if ( ok && root is not null && root.IsOpen && SuperuserCommandBrowser.Show( root, root.Data, result ) is not null )
+		{
+			Say( "", "ok" );
+			return;
+		}
 		Say( result.Text != "" ? result.Text : SuperuserLocale.Text( ok ? "Done." : "Command failed." ), ok ? "ok" : "error" );
 		ShowTable( result );
 	}

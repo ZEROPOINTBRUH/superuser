@@ -38,4 +38,8 @@ public sealed class SuperuserSandboxSetting
 
 	/// <summary>"Sandbox: &lt;group&gt;" or "Sandbox: &lt;group&gt; · &lt;section&gt;", in the words of Sandbox's own page.</summary>
 	public string Group { get; private set; }
+
+	/// <summary>Validate saved and externally changed values by the same rules as the Settings menu.</summary>
+	public SuperuserSettingDefinition Definition() =>
+		new SuperuserSettingDefinition( "sandbox", Key, Kind, Default, Minimum, Maximum, Choices, Group, "settings", Key, "", false );
 }

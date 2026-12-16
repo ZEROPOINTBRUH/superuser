@@ -44,6 +44,8 @@ public sealed class CAnticheatModule : SuperuserModule
 	public override string Version() => "1.0";
 
 	public CAnticheatSettings Config => _settings;
+	public CAnticheatAimHealth AimHealth { get; private set; } = new CAnticheatAimHealth();
+	public bool AimReady => _running && _settings.On && AimHealth.Ready( RealTime.NowDouble );
 	public CAnticheatFlagLog Flags => _log;
 	public CAnticheatFlagStore Store => _store;
 	public List<CAnticheatCheck> Checks => _checks;
@@ -140,6 +142,7 @@ public sealed class CAnticheatModule : SuperuserModule
 		if ( !_settingsDirty ) return;
 		_settingsDirty = false;
 		_settings.Read( _checks );
+		if ( !_settings.On ) AimHealth.Reset();
 	}
 
 	// The ticker: a host-only object whose update drives sampling, checks' ticks and the queued actions
@@ -148,6 +151,7 @@ public sealed class CAnticheatModule : SuperuserModule
 		if ( !_running || (_ticker is not null && _ticker.IsValid()) ) return;
 		var scene = Game.ActiveScene;
 		if ( scene is null ) return;
+		AimHealth.Reset();
 		_ticker = scene.CreateObject( true );
 		_ticker.Name = "CAnticheat";
 		_ticker.Flags = _ticker.Flags | GameObjectFlags.NotSaved;

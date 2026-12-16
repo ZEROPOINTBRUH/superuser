@@ -58,7 +58,10 @@ public sealed class SuperuserTable : Sandbox.UI.Panel
 	/// <summary>Told a row's key when it is right-clicked (it is selected first).</summary>
 	public System.Action<string> RowMenu { get; set; }
 
-	/// <summary>Told a row's key when it is double-clicked.</summary>
+	/// <summary>Open rows on the first click instead of selecting and waiting for a double-click.</summary>
+	public bool ActivateOnClick { get; set; }
+
+	/// <summary>Told a row's key when it is activated.</summary>
 	public System.Action<string> RowActivated { get; set; }
 
 	public SuperuserTable()
@@ -144,7 +147,12 @@ public sealed class SuperuserTable : Sandbox.UI.Panel
 		var moved = Compare();
 		var wasFilled = _filled;
 		_filled = true;
-		if ( wasFilled && !moved && !_touched && _changed.Count == 0 ) return;
+		if ( wasFilled && !moved && !_touched && _changed.Count == 0 )
+		{
+			// The answer can replace a loading message without changing the empty row set.
+			if ( _rows.Count == 0 && _query == "" && _empty.Text != Empty ) _empty.Text = Empty;
+			return;
+		}
 		Rearrange();
 	}
 
@@ -315,7 +323,12 @@ public sealed class SuperuserTable : Sandbox.UI.Panel
 	}
 
 	/// <summary>A row was clicked (<see cref="SuperuserTableRowView"/>).</summary>
-	public void RowClicked( string key ) => Select( key );
+	public void RowClicked( string key )
+	{
+		var activated = RowActivated;
+		if ( ActivateOnClick && activated is not null ) activated( key );
+		else Select( key );
+	}
 
 	/// <summary>A row was right-clicked: it is selected, then the owner opens its menu.</summary>
 	public void RowRightClicked( string key )
@@ -328,6 +341,7 @@ public sealed class SuperuserTable : Sandbox.UI.Panel
 	/// <summary>A row was double-clicked.</summary>
 	public void RowDoubleClicked( string key )
 	{
+		if ( ActivateOnClick ) return;
 		var activated = RowActivated;
 		if ( activated is not null ) activated( key );
 	}

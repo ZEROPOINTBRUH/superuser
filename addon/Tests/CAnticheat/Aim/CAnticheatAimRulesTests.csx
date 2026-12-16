@@ -15,6 +15,8 @@ public static class CAnticheatAimRulesTests
 		Flicks( failures );
 		Reactions( failures );
 		Cursor( failures );
+		TickHealth( failures );
+		Recovery( failures );
 		return failures;
 	}
 
@@ -121,14 +123,56 @@ public static class CAnticheatAimRulesTests
 	{
 		var history = new CAnticheatHistory();
 		var cursor = new CAnticheatAimCursor();
-		Check( failures, "a player is first only noted", cursor.Ready( history, "a", 10 ) < 0 );
+		Check( failures, "a player is first only noted", cursor.Ready( history, "a", 0, 10 ) < 0 );
 		history.Fire( 1, false, "m4a1", 0, 0, 0, 1, 0, 0, "", 0, 0, 0, 0, false );
 		history.Fire( 1, true, "m4a1", 0, 0, 0, 1, 0, 0, "b", 100, 0, 0, 10, false );
 		history.Fire( 2, false, "m4a1", 0, 0, 0, 1, 0, 0, "", 0, 0, 0, 0, false );
-		var oldest = cursor.Ready( history, "a", 1.5 );
+		var oldest = cursor.Ready( history, "a", 0, 1.5 );
 		Check( failures, "fires of one frame come together, the later one waits", oldest == 2 && cursor.Newest == 1 );
-		Check( failures, "a fire is handed out once", cursor.Ready( history, "a", 1.5 ) < 0 );
-		Check( failures, "the later fire comes once old enough", cursor.Ready( history, "a", 3 ) == 0 && cursor.Newest == 0 );
+		Check( failures, "a fire is handed out once", cursor.Ready( history, "a", 0, 1.5 ) < 0 );
+		Check( failures, "the later fire comes once old enough", cursor.Ready( history, "a", 0, 3 ) == 0 && cursor.Newest == 0 );
+	}
+
+	static void TickHealth( List<string> failures )
+	{
+		var health = new CAnticheatAimHealth();
+		Check( failures, "frames without fixed ticks can't start aim checks", !health.Ready( 10 ) );
+		for ( int i = 0; i <= 40; i++ ) health.Tick( i / 19.9 );
+		Check( failures, "just below 20 TPS is unsafe", !health.Ready( 40 / 19.9 ) );
+		for ( int i = 0; i <= 40; i++ ) health.Tick( 3 + i / 20.0 );
+		Check( failures, "exactly 20 TPS permits aim checks", health.Ready( 5 ) );
+		Check( failures, "a shot during a stall can't use stale good health", !health.Ready( 5.08 ) );
+		for ( int i = 0; i < 50; i++ ) health.Tick( 5.2 );
+		Check( failures, "catch-up ticks in one frame don't restore aim checks", !health.Ready( 5.2 ) );
+		for ( int i = 1; i <= 60; i++ ) health.Tick( 5.2 + i / 60.0 );
+		Check( failures, "one second isn't enough to replace the target history", !health.Ready( 6.2 ) );
+		for ( int i = 61; i <= 120; i++ ) health.Tick( 5.2 + i / 60.0 );
+		Check( failures, "sustained healthy ticks restore aim checks", health.Ready( 7.2 ) );
+		health.Reset();
+		Check( failures, "a restarted sampler needs fresh ticks", !health.Ready( 7.2 ) );
+		// A fixed step can land a host frame early or late, even at a steady 20 TPS.
+		for ( int i = 0; i <= 40; i++ ) health.Tick( 8 + i / 20.0 + (i % 2) * 0.01 );
+		Check( failures, "a regular 40/60 ms alternation still delivers 20 TPS", health.Ready( 10 ) );
+		for ( int i = 1; i <= 4; i++ ) health.Tick( 10 + i / 19.9 );
+		Check( failures, "a drop from healthy to just below 20 pauses checks without a long hitch", !health.Ready( 10 + 4 / 19.9 ) );
+	}
+
+	static void Recovery( List<string> failures )
+	{
+		var health = new CAnticheatAimHealth();
+		var history = new CAnticheatHistory();
+		var cursor = new CAnticheatAimCursor();
+		for ( int i = 0; i <= 60; i++ ) health.Tick( i / 30.0 );
+		cursor.Ready( history, "a", health.ResumeAt, 2 );
+		// This player isn't visited during the hitch or the warm-up.
+		history.Fire( 2.3, true, "m4a1", 0, 0, 0, 1, 0, 0, "b", 100, 0, 0, 10, false );
+		for ( int i = 0; i <= 90; i++ ) health.Tick( 2.5 + i / 30.0 );
+		history.Fire( 3.5, true, "m4a1", 0, 0, 0, 1, 0, 0, "b", 100, 0, 0, 10, false );
+		history.Fire( health.ResumeAt, true, "m4a1", 0, 0, 0, 1, 0, 0, "b", 100, 0, 0, 10, false );
+		history.Fire( 5, true, "m4a1", 0, 0, 0, 1, 0, 0, "b", 100, 0, 0, 10, false );
+		Check( failures, "no stalled or warming hits while the new view is pending", cursor.Ready( history, "a", health.ResumeAt, 4.9 ) < 0 );
+		Check( failures, "only the new hit reaches a recovered check", cursor.Ready( history, "a", health.ResumeAt, 5.4 ) == 0 && cursor.Newest == 0 );
+		Check( failures, "a recovered hit isn't judged twice", cursor.Ready( history, "a", health.ResumeAt, 5.5 ) < 0 );
 	}
 
 	// A path of yaws (pitch 0), one each network update

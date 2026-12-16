@@ -11,6 +11,7 @@ public sealed class SuperuserPropProtectionProps
 {
 	public const int MaximumProps = 8192;
 	const int InspectionsPerFrame = 64;
+	const int CleanupPerFrame = 12;
 	const int MaximumOpen = 256;
 	const float OpenSeconds = 3f;
 
@@ -34,6 +35,20 @@ public sealed class SuperuserPropProtectionProps
 	List<SuperuserPropProtectionProp> _open = new List<SuperuserPropProtectionProp>();
 	int _cursor;
 
+	// Keep the original record and owner, not just a GUID that a save could reuse.
+	List<SuperuserPropProtectionProp> _pending = new List<SuperuserPropProtectionProp>();
+	List<string> _pendingOwners = new List<string>();
+	Dictionary<string, bool> _allowed = new Dictionary<string, bool>();
+	Connection _caller;
+	string _category;
+	string _source;
+	string _description;
+	int _removed;
+
+	public bool Cleaning => _pending.Count > 0;
+	public int RemovalVersion { get; private set; }
+
+	public SuperuserPropProtectionActivity Activity { get; private set; } = new SuperuserPropProtectionActivity();
 	public int Count => _all.Count;
 	public bool IsFull => _all.Count >= MaximumProps;
 
@@ -46,6 +61,7 @@ public sealed class SuperuserPropProtectionProps
 		if ( record is not null || IsFull ) return record;
 		record = new SuperuserPropProtectionProp( root );
 		record.Body = root.Components.Get<Prop>();
+		record.Slot = _all.Count;
 		_byId[root.Id] = record;
 		_all.Add( record );
 		return record;
@@ -56,7 +72,7 @@ public sealed class SuperuserPropProtectionProps
 	{
 		var owned = new List<SuperuserPropProtectionProp>();
 		foreach ( var record in _all )
-			if ( record.Owner == owner && record.Root.IsValid() ) owned.Add( record );
+			if ( record.Owner == owner && Live( record ) ) owned.Add( record );
 		return owned;
 	}
 
@@ -65,35 +81,209 @@ public sealed class SuperuserPropProtectionProps
 	{
 		into.Clear();
 		foreach ( var record in _all )
-			if ( record.IsOwned && record.Root.IsValid() ) into.Add( record.Owner );
+			if ( Live( record ) ) into.Add( record.Owner );
+	}
+
+	static bool Live( SuperuserPropProtectionProp record ) => record.IsOwned && record.Root.IsValid() && !record.Root.IsDestroyed;
+
+	/// <summary>One pass over live owned records, including departed players.</summary>
+	public void CountOwners( Dictionary<string, int> counts )
+	{
+		counts.Clear();
+		foreach ( var record in _all )
+		{
+			if ( !Live( record ) || !Standalone( record.Root ) ) continue;
+			var id = record.Owner;
+			counts[id] = counts.ContainsKey( id ) ? counts[id] + 1 : 1;
+		}
+	}
+
+	/// <summary>Count every awake, movable physics body under a tracked root, not just one per prop.</summary>
+	public void CountAwake( Dictionary<string, int> counts )
+	{
+		counts.Clear();
+		foreach ( var body in Game.ActiveScene.PhysicsWorld.Bodies )
+		{
+			if ( !body.Enabled || !body.MotionEnabled || body.Sleeping ) continue;
+			var go = body.GameObject;
+			if ( !go.IsValid() || go.IsDestroyed ) continue;
+			var record = Get( go.Root );
+			if ( record is null || !Live( record ) ) continue;
+			var id = record.Owner;
+			counts[id] = counts.ContainsKey( id ) ? counts[id] + 1 : 1;
+		}
+	}
+
+	/// <summary>Live copies by owner, so a viewer's hidden players can be excluded before ranking models.</summary>
+	public void CountModels( Dictionary<string, Dictionary<string, int>> counts )
+	{
+		counts.Clear();
+		foreach ( var record in _all )
+		{
+			if ( !Live( record ) || !Standalone( record.Root ) ) continue;
+			var path = ModelPath( record );
+			if ( path == "" ) continue;
+			var id = record.Owner;
+			if ( !counts.ContainsKey( id ) ) counts[id] = new Dictionary<string, int>();
+			var models = counts[id];
+			models[path] = models.ContainsKey( path ) ? models[path] + 1 : 1;
+		}
+	}
+
+	// The model of the prop itself. Never use a child renderer, a display name, or block-list wildcard matching for cleanup.
+	static string ModelPath( SuperuserPropProtectionProp record )
+	{
+		var model = record.Body.IsValid() ? record.Body.Model : null;
+		if ( model is null || string.IsNullOrWhiteSpace( model.ResourcePath ) ) return "";
+		return SuperuserPropProtectionBlocklist.Path( model.ResourcePath );
 	}
 
 	public int CountOwnedBy( string owner )
 	{
 		var count = 0;
 		foreach ( var record in _all )
-			if ( record.Owner == owner && record.Root.IsValid() ) count++;
+			if ( record.Owner == owner && Live( record ) ) count++;
 		return count;
 	}
 
-	/// <summary>Destroys an owner's objects (on the host, so every machine loses them) and forgets them; how many went.</summary>
-	public int Destroy( string owner )
+	/// <summary>Snapshot a command's targets while its audit is open. Never add later spawns to a running cleanup.</summary>
+	public int QueueCleanup( Connection caller, string category, string source, string description )
 	{
-		var count = 0;
-		for ( var i = _all.Count - 1; i >= 0; i-- )
-		{
-			var record = _all[i];
-			if ( record.Owner != owner ) continue;
-			if ( record.Root.IsValid() && Standalone( record.Root ) )
-			{
-				record.Root.Destroy();
-				count++;
-			}
+		if ( Cleaning ) return 0;
+		var single = category == "owner" || category == "departed";
+		if ( !single && (caller is null || (category != "props" && category != "model" && category != "npc" && category != "npcs")) ) return 0;
+		if ( (single || category == "model" || category == "npc") != !string.IsNullOrEmpty( source ) ) return 0;
 
-			Forget( i );
+		_allowed.Clear();
+		foreach ( var record in _all )
+		{
+			if ( single && record.Owner != source ) continue;
+			if ( !Live( record ) || !Standalone( record.Root ) ) continue;
+			if ( !single )
+			{
+				if ( !Matches( record, category, source ) ) continue;
+				var id = record.Owner;
+				if ( !_allowed.ContainsKey( id ) )
+				{
+					_allowed[id] = MayClean( caller, id, true );
+					if ( _allowed[id] ) Superuser.Target( id );
+				}
+				if ( !_allowed[id] ) continue;
+			}
+			_pending.Add( record );
+			_pendingOwners.Add( record.Owner );
 		}
 
-		return count;
+		if ( !Cleaning ) return 0;
+		_caller = caller;
+		_category = category;
+		_source = source;
+		_description = description;
+		_removed = 0;
+		return _pending.Count;
+	}
+
+	static bool MayClean( Connection caller, string owner, bool voluntary )
+	{
+		if ( caller is null ) return true;
+		if ( voluntary && owner == caller.SteamId.ToString() ) return true;
+		return !Superuser.IsHidden( owner, caller ) && Superuser.MayAct( caller, SuperuserPropProtectionModule.CleanPermission, owner );
+	}
+
+	static bool Matches( SuperuserPropProtectionProp record, string category, string source )
+	{
+		var npc = record.Root.Components.Get<BaseNpc>();
+		if ( category == "props" ) return npc is null && record.Body.IsValid() && !IsWeapon( record.Root );
+		if ( category == "model" ) return npc is null && ModelPath( record ) == source;
+		if ( npc is null || !npc.Active ) return false;
+		var prefab = npc.GameObject.PrefabInstanceSource;
+		return category == "npcs" || source == (string.IsNullOrEmpty( prefab ) ? npc.ToString() : prefab);
+	}
+
+	// A seated player or another tracked object may have become a child since the command.
+	bool Safe( SuperuserPropProtectionProp record )
+	{
+		var root = record.Root;
+		if ( (root.Flags & (GameObjectFlags.Hidden | GameObjectFlags.DontDestroyOnLoad)) != (GameObjectFlags)0 ) return false;
+		if ( root.Components.Get<Player>( FindMode.EverythingInSelfAndDescendants ) is not null
+			|| root.Components.Get<PlayerData>( FindMode.EverythingInSelfAndDescendants ) is not null
+			|| root.Components.Get<MapInstance>( FindMode.EverythingInSelfAndDescendants ) is not null ) return false;
+		foreach ( var go in root.GetAllObjects( false ) )
+		{
+			if ( go.Id != record.Id && _byId.ContainsKey( go.Id ) ) return false;
+			var ownable = go.Components.Get<Ownable>( FindMode.EverythingInSelf );
+			var current = ownable is null ? null : ownable.Owner;
+			if ( current is not null && current.SteamId.ToString() != record.Owner ) return false;
+		}
+		return true;
+	}
+
+	public void StepCleanup( SuperuserPropProtectionState state )
+	{
+		if ( !Cleaning || !SuperuserHost.IsHostMachine() ) return;
+		var departed = _category == "departed";
+		var single = departed || _category == "owner";
+		if ( departed && (state.Settings.AfterLeave != SuperuserPropProtectionSettings.AfterLeaveRemove
+			|| !state.Departures.Due( _source, SuperuserPropProtectionState.Now(), state.Settings.CleanupSeconds )) )
+		{
+			FinishCleanup( true );
+			return;
+		}
+		if ( _caller is not null && (Connection.Find( _caller.Id ) is null || !Superuser.Has( _caller, SuperuserPropProtectionModule.CleanPermission )
+			|| (!single && !Superuser.Has( _caller, SuperuserPropProtectionModule.OwnerPermission ))) )
+		{
+			FinishCleanup( true );
+			return;
+		}
+
+		_allowed.Clear();
+		var removed = 0;
+		for ( var i = 0; i < CleanupPerFrame && Cleaning; i++ )
+		{
+			var index = _pending.Count - 1;
+			var record = _pending[index];
+			var owner = _pendingOwners[index];
+			_pending.RemoveAt( index );
+			_pendingOwners.RemoveAt( index );
+			if ( record.Slot < 0 || record.Owner != owner || !Live( record ) || !Standalone( record.Root ) ) continue;
+			if ( !_allowed.ContainsKey( owner ) ) _allowed[owner] = MayClean( _caller, owner, !single );
+			if ( !_allowed[owner] || (!single && !Matches( record, _category, _source )) || !Safe( record ) ) continue;
+			record.Root.Destroy();
+			if ( !record.Root.IsDestroyed ) continue;
+			Forget( record.Slot );
+			removed++;
+		}
+
+		if ( removed > 0 )
+		{
+			_removed += removed;
+			Activity.Removed( SuperuserPropProtectionState.Now(), removed );
+		}
+		if ( Cleaning ) return;
+		if ( departed ) state.Departures.Returned( _source );
+		FinishCleanup( false );
+	}
+
+	public void FinishCleanup( bool cancelled )
+	{
+		if ( _description is null ) return;
+		var text = (cancelled ? "Cleanup stopped" : "Cleanup complete") + $" ({_description}): removed {_removed} objects.";
+		Log.Info( "Superuser: " + text );
+		if ( _caller is not null && Connection.Find( _caller.Id ) is not null ) Superuser.Notify( _caller, text );
+		_pending.Clear();
+		_pendingOwners.Clear();
+		_caller = null;
+		_description = null;
+		if ( _removed > 0 ) CleanupComplete();
+	}
+
+	// During a long cleanup keep the shared one-second sampling interval, then refresh all open pages once.
+	public void CleanupComplete()
+	{
+		RemovalVersion++;
+		Superuser.MenuChanged( "propprotection.owners" );
+		Superuser.MenuChanged( "propprotection.models" );
+		Superuser.MenuChanged( "propprotection.events" );
 	}
 
 	/// <summary>Whether an object stands on its own in the world, not parented into anything (a picked-up weapon sits in its carrier's inventory).</summary>
@@ -128,8 +318,14 @@ public sealed class SuperuserPropProtectionProps
 		{
 			var record = _all[i];
 			var idle = !record.IsOwned && !record.TagAdded && !record.Ghost && !record.IsRecent( now, IdleSeconds ) && now - record.TrackedAt > IdleSeconds;
-			if ( idle || !record.Root.IsValid() ) Forget( i );
+			if ( idle || !record.Root.IsValid() || record.Root.IsDestroyed ) Forget( i );
 		}
+	}
+
+	public void ForgetDestroyed( GameObject root )
+	{
+		var record = Get( root );
+		if ( record is not null && record.Root.IsDestroyed ) Forget( record.Slot );
 	}
 
 	void Forget( int index )
@@ -137,7 +333,12 @@ public sealed class SuperuserPropProtectionProps
 		var record = _all[index];
 		_byId.Remove( record.Id );
 		Close( record );
-		_all.RemoveAt( index );
+		// No ordering contract: move the tail rather than shifting thousands of records for each removal.
+		var last = _all.Count - 1;
+		_all[index] = _all[last];
+		_all[index].Slot = index;
+		_all.RemoveAt( last );
+		record.Slot = -1;
 		if ( _cursor >= _all.Count ) _cursor = 0;
 	}
 

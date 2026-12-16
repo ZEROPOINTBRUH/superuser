@@ -1,6 +1,6 @@
 /// <summary>
 /// A field that suggests as you type: 120 ms after the last key (and once when it gets the focus while empty, so the
-/// owner can offer its defaults) it asks its owner (<see cref="Asked"/>) and shows up to 8 rows under it: a picture
+/// owner can offer its defaults) it asks its owner (<see cref="Asked"/>) and shows a scrolling list: a picture
 /// (a player's avatar, or a line icon), the name with the typed
 /// part in full white, and a second line. Answers for older text are ignored. Up and Down move the highlight, Enter or
 /// Tab pick it, Escape closes the list (and only that); the mouse picks too. Enter with no list hands over the text
@@ -11,7 +11,6 @@ public sealed class SuperuserSuggestField : Sandbox.UI.Panel
 {
 	const string StyleSheetPath = "/Code/UI/Controls/SuperuserSuggestField.scss";
 	const float Delay = 0.12f;
-	const int MostShown = 8;
 
 	SuperuserUserPickerField _field;
 	SuperuserPopover _popover;
@@ -103,14 +102,14 @@ public sealed class SuperuserSuggestField : Sandbox.UI.Panel
 		_field.Blur();
 	}
 
-	/// <summary>The owner's rows for <paramref name="asked"/> (at most 8 shown). An answer for text no longer typed is ignored.</summary>
+	/// <summary>The owner's rows for <paramref name="asked"/>. An answer for text no longer typed is ignored.</summary>
 	public void Show( string asked, List<SuperuserSuggestion> items )
 	{
 		if ( (asked ?? "") != _asked ) return;
 		_items.Clear();
 		if ( items is not null )
 		{
-			for ( int i = 0; i < items.Count && _items.Count < MostShown; i++ )
+			for ( int i = 0; i < items.Count && _items.Count < SuperuserCompletion.MaximumZones; i++ )
 				if ( items[i] is not null ) _items.Add( items[i] );
 		}
 		_highlight = _items.Count > 0 ? 0 : -1;
@@ -136,7 +135,7 @@ public sealed class SuperuserSuggestField : Sandbox.UI.Panel
 		Lookup( text.TrimStart() );
 	}
 
-	void Lookup( string typed )
+	public void Lookup( string typed )
 	{
 		if ( typed == "" && !_field.HasFocus )
 		{
@@ -158,9 +157,10 @@ public sealed class SuperuserSuggestField : Sandbox.UI.Panel
 			_popover = SuperuserPopover.Below( anchor is not null && anchor.IsValid() ? anchor : this );
 			_popover.AddClass( "suggest-popover" );
 			_popover.StyleSheet.Load( StyleSheetPath );
-			_list = _popover.AddChild<Sandbox.UI.Panel>( "suggest-list" );
+			_list = _popover.AddChild<Sandbox.UI.Panel>( "suggest-list superuser-scroll" );
 		}
 		_list.DeleteChildren( true );
+		_list.ScrollOffset = Vector2.Zero;
 		_rows.Clear();
 		if ( _items.Count == 0 )
 		{
@@ -219,6 +219,12 @@ public sealed class SuperuserSuggestField : Sandbox.UI.Panel
 			var step = button == "down" ? 1 : -1;
 			_highlight = Math.Clamp( _highlight + step, 0, _items.Count - 1 );
 			MarkHighlight();
+			var view = _list.Box.Rect;
+			var rect = _rows[_highlight].Box.Rect;
+			var offset = _list.ScrollOffset;
+			if ( rect.Top < view.Top ) offset.y -= view.Top - rect.Top;
+			else if ( rect.Bottom > view.Bottom ) offset.y += rect.Bottom - view.Bottom;
+			_list.ScrollOffset = offset;
 			return true;
 		}
 		if ( button == "enter" || button == "tab" )
