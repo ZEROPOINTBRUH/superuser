@@ -4,7 +4,7 @@
 /// player's own machine, which moves them), who is protected from the toolgun (decided on the tool user's machine) and
 /// the game speed (each machine runs its own clock). Every machine hooks every player's body for the toolgun.
 /// </summary>
-public sealed class SuperuserGameplayNet : Component
+public sealed class SuperuserGameplayNet : Component, IToolActionEvents
 {
 	const float PublishSeconds = 1f;
 	const float HookSeconds = 1f;
@@ -18,12 +18,14 @@ public sealed class SuperuserGameplayNet : Component
 
 	/// <summary>Steam IDs of online players whose rank denies noclip, comma separated (empty when everyone may noclip).</summary>
 	[Sync( SyncFlags.FromHost )] public string NoNoclip { get; set; } = "";
+	[Sync( SyncFlags.FromHost )] public string NoResize { get; set; } = "";
 	[Sync( SyncFlags.FromHost )] public bool EqualRankMayAct { get; set; }
 
 	[Sync( SyncFlags.FromHost )] public float GameSpeed { get; set; } = 1f;
 
 	SuperuserGameplayRanks _ranks = new SuperuserGameplayRanks();
 	SuperuserGameplayMover _mover = new SuperuserGameplayMover();
+	public SuperuserGameplayZoneEditor ZoneEditor { get; private set; } = new SuperuserGameplayZoneEditor();
 	float _publishedAt = -100f;
 	float _hookedAt = -100f;
 	bool _speedApplied;
@@ -72,6 +74,12 @@ public sealed class SuperuserGameplayNet : Component
 			hooks.Flags = hooks.Flags | ComponentFlags.NotNetworked;
 		}
 		hooks.CleanLoaded();
+		if ( holder.Components.Get<SuperuserGameplayWireGuard>() is null )
+		{
+			var guard = holder.Components.Create<SuperuserGameplayWireGuard>();
+			guard.Flags = guard.Flags | ComponentFlags.NotNetworked | ComponentFlags.NotSaved;
+		}
+		hooks.Limits.Begin( holder.Scene );
 	}
 	/// <summary>The host, in the module's Stop: removes the object; every machine puts its values back.</summary>
 	public static void Remove( Scene scene )
@@ -116,8 +124,29 @@ public sealed class SuperuserGameplayNet : Component
 		ApplySpeed();
 	}
 
+	protected override void OnPreRender()
+	{
+		ZoneEditor.Draw( Scene );
+	}
+
+	[Rpc.Broadcast( NetFlags.HostOnly | NetFlags.Reliable )]
+	public void ZoneView( string json )
+	{
+		if ( Rpc.Caller is not null && !Rpc.Caller.IsHost ) return;
+		ZoneEditor.Show( json );
+	}
+
+	[Rpc.Host]
+	public void ZoneAction( string action, Vector3 point )
+	{
+		if ( !SuperuserHost.IsHostMachine() || !Superuser.IsReady() ) return;
+		var hooks = Components.Get<SuperuserGameplayHooks>();
+		if ( hooks is not null ) hooks.Limits.Zones.InputAction( Rpc.Caller ?? Connection.Local, action, point );
+	}
+
 	protected override void OnDestroy()
 	{
+		ZoneEditor.Show( "" );
 		_mover.Restore();
 		if ( _speedApplied && Scene is not null ) Scene.TimeScale = 1f;
 	}
@@ -136,6 +165,7 @@ public sealed class SuperuserGameplayNet : Component
 		var movement = new List<string>();
 		var protectedIds = new List<string>();
 		var noNoclipIds = new List<string>();
+		var noResizeIds = new List<string>();
 		var values = new int[SuperuserGameplayMovement.Values];
 		foreach ( var player in Scene.GetAllComponents<Player>() )
 		{
@@ -145,13 +175,17 @@ public sealed class SuperuserGameplayNet : Component
 			SuperuserGameplayMover.Values( owner, values );
 			movement.Add( SuperuserGameplayMovement.Entry( id, values ) );
 			if ( Superuser.SettingBoolFor( SuperuserGameplaySettings.ProtectTool, owner ) ) protectedIds.Add( id );
-			if ( !Superuser.SettingBoolFor( SuperuserGameplaySettings.AllowNoclip, owner ) ) noNoclipIds.Add( id );
+			if ( !SuperuserGameplayLimits.Allowed( SuperuserGameplaySettings.AllowNoclip, owner ) ) noNoclipIds.Add( id );
+			if ( !SuperuserGameplayLimits.ToolAllowed( owner, "inflator" ) ) noResizeIds.Add( id );
+			SuperuserGameplayLimits.ClampScale( player.GameObject, values[SuperuserGameplayMovement.Scale] / 100f );
 		}
 
 		var text = string.Join( ";", movement );
 		if ( Movement != text ) Movement = text;
 		var tools = string.Join( ",", protectedIds );
 		if ( ToolProtected != tools ) ToolProtected = tools;
+		var noResize = string.Join( ",", noResizeIds );
+		if ( NoResize != noResize ) NoResize = noResize;
 		var noNoclip = string.Join( ",", noNoclipIds );
 		if ( NoNoclip != noNoclip ) NoNoclip = noNoclip;
 		var equal = Superuser.SettingBool( SuperuserGameplaySettings.EqualRankMayAct );
@@ -159,6 +193,13 @@ public sealed class SuperuserGameplayNet : Component
 		var speed = (float)Math.Clamp( Superuser.SettingNumber( SuperuserGameplaySettings.GameSpeed ), 0.1, 4.0 );
 		if ( GameSpeed != speed ) GameSpeed = speed;
 		SuperuserGameplayHooks.Cap( Scene );
+	}
+
+	// Inflator runs on the resized object's owning machine, including remote players.
+	public void OnToolAction( IToolActionEvents.ActionData e )
+	{
+		if ( e.Cancelled || e.Player is null || e.Tool is not InflatorTool || SuperuserHost.IsHostMachine() ) return;
+		if ( NoResize != "" && ("," + NoResize + ",").Contains( "," + SteamIdText( e.Player ) + "," ) ) e.Cancelled = true;
 	}
 
 	/// <summary>At the start of each tick on every machine: blocks noclip when this player's rank denies it.</summary>
@@ -227,6 +268,7 @@ public sealed class SuperuserGameplayNet : Component
 		if ( !Superuser.IsReady() ) return false;
 		var targetId = TargetId( actor, target );
 		if ( targetId is null ) return false;
+		if ( key == SuperuserGameplaySettings.ProtectPhysgun && !SuperuserGameplayLimits.Allowed( SuperuserGameplayLimits.Lift, actor ) ) return true;
 		var owner = Superuser.SettingBoolFor( key, FindOwner( target ) );
 		return owner && RefusedByRank( actor, targetId, Superuser.SettingBool( SuperuserGameplaySettings.EqualRankMayAct ) );
 	}

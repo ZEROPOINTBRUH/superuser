@@ -69,6 +69,8 @@ public sealed class SuperuserJournal
 	/// <summary>Files kept on disk because their data can't be saved now (or a newer Superuser wrote them): tried at every start.</summary>
 	public int Kept => _kept.Count;
 
+	public bool CanConvert => !_overflow && !_frozen && !_markBroken && Kept == 0;
+
 	/// <summary>Changes replayed from the journal at startup (those already saved included: replaying them changed nothing).</summary>
 	public int Recovered { get; private set; }
 

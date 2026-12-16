@@ -382,6 +382,7 @@ public sealed class SuperuserRankResolver
 		var level = Immunity( actor );
 		if ( actor == Console ) return Allowed( "The server console has every permission.", level, 0 );
 		if ( _owners.Contains( actor ) ) return Allowed( "Owners have every permission.", level, 0 );
+		if ( permission == SuperuserPermissions.StorageManage ) return Denied( "Only owners manage storage.", level );
 
 		var direct = _userEntries.ContainsKey( actor ) && _userEntries[actor].ContainsKey( permission ) ? _userEntries[actor][permission] : SuperuserPermissionEffect.Unset;
 		if ( direct == SuperuserPermissionEffect.Allow ) return Allowed( $"Allowed '{permission}' for this player directly.", level, 0 );

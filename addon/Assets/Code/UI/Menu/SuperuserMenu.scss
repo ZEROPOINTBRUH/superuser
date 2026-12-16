@@ -61,12 +61,8 @@
 	gap: $s-2;
 	padding: 0 $s-3;
 	background-color: $tone-alt;
-	transition: opacity $t-hover $ease-out;
 
-	&.idle
-	{
-		.menu-status-icon, .menu-status-text { opacity: 0; }
-	}
+	&.idle { display: none; }
 
 	.menu-status-icon
 	{

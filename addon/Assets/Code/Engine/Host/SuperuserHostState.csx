@@ -96,11 +96,12 @@ public sealed class SuperuserHostState
 	public SuperuserSettings Settings { get; private set; } = new SuperuserSettings();
 	public SuperuserEvasionHost Evasion { get; private set; } = new SuperuserEvasionHost();
 
-	/// <summary>A host that started the game: Superuser's data on this machine's disk, kept for a successor unless this is a dedicated server.</summary>
-	public SuperuserHostState()
+	/// <summary>The original host's selected store, kept for a successor unless this is a dedicated server.</summary>
+	public SuperuserHostState( SuperuserStore store )
 	{
 		var local = Connection.Local;
-		_store = new SuperuserHandoffStore( new SuperuserDataStore(), local is null || !local.IsDedicatedServer );
+		_store = new SuperuserHandoffStore( store, local is null || !local.IsDedicatedServer );
+		Storage.Begin( this, store );
 	}
 
 	/// <summary>
@@ -171,6 +172,8 @@ public sealed class SuperuserHostState
 	public string BackupError => _backupError;
 	public SuperuserData Data => _data;
 	public SuperuserStore Store => _store;
+	public SuperuserStorageHost Storage { get; private set; } = new SuperuserStorageHost();
+	public SuperuserStorageService PlayerStorage => Storage.Buffered is null ? null : Storage.Buffered.Players;
 	public SuperuserJournal Journal => _journal;
 	public SuperuserDispatcher Dispatcher => _dispatcher;
 	public SuperuserRankResolver Resolver => _resolver;
@@ -237,6 +240,7 @@ public sealed class SuperuserHostState
 		Evasion.Update( this, host );
 		JoinWatch.Update( this, host );
 		Menu.Update( this, host );
+		Storage.Update( this, host, now );
 		if ( _data.HasWarnings )
 			foreach ( var warning in _data.TakeWarnings() ) NotifyStaff( host, warning );
 		if ( _journal.HasWarnings )
@@ -263,6 +267,17 @@ public sealed class SuperuserHostState
 		SuperuserCoreSettings.Declare( this );
 		Claim.Begin( this );
 		_ready = true;
+		if ( !_migrated && Networking.IsHost && Networking.IsDedicatedServer )
+		{
+			try
+			{
+				host.Adapter?.RestoreGameSettings();
+			}
+			catch ( Exception e )
+			{
+				Log.Warning( "Superuser: couldn't restore the game's settings: " + e.Message );
+			}
+		}
 		Rebuild( host );
 		if ( _migrated ) TookOver( host );
 		// Temporary ranks that ran out while the server was down end before anyone can use them
@@ -1166,7 +1181,7 @@ public sealed class SuperuserHostState
 	/// </summary>
 	public void AwaitSave( Connection caller )
 	{
-		if ( caller is null || _migrated ) return;
+		if ( caller is null || _migrated || Storage.Buffered is not null ) return;
 		foreach ( var kind in _data.ChangedKinds() )
 		{
 			if ( _awaiting.Count >= MaximumAwaiting ) return;
@@ -1202,10 +1217,30 @@ public sealed class SuperuserHostState
 	public void Flush()
 	{
 		if ( !_ready ) return;
-		for ( var i = 0; i < SuperuserData.MaximumSaveCalls && _data.IsDirty; i++ ) _data.SaveNext( _store, Now() );
-		if ( _data.IsDirty ) Log.Warning( "Superuser: some changes couldn't be saved before the server stopped; the journal replays them at the next start." );
-		for ( var i = 0; i < SuperuserJournal.MaximumFiles && !_data.IsDirty && _journal.Waiting > 0; i++ ) _journal.Drain( _store, Now() );
+		var problem = Checkpoint();
+		if ( problem is not null ) Log.Warning( "Superuser: shutdown save failed: " + problem );
+	}
+
+	public string Checkpoint()
+	{
+		var now = Now();
+		string error = null;
+		for ( var i = 0; i < SuperuserData.MaximumSaveCalls && _data.IsDirty; i++ )
+		{
+			error = _data.SaveNext( _store, now );
+			if ( error is not null ) break;
+		}
+		for ( var i = 0; i < SuperuserJournal.MaximumFiles && !_data.IsDirty && _journal.Waiting > 0; i++ )
+		{
+			var before = _journal.Waiting;
+			_journal.Drain( _store, now );
+			if ( before == _journal.Waiting ) break;
+		}
 		Menu.Flush( this );
+		var playerError = PlayerStorage is null ? null : PlayerStorage.FlushDirty( now );
+		if ( _data.IsDirty || _journal.Waiting > 0 ) return error ?? "The journal or documents could not be saved.";
+		var diskError = Storage.Buffered is null ? null : Storage.Buffered.FlushDirty();
+		return diskError ?? playerError;
 	}
 
 	/// <summary>This state gives way to another (a host that took over starts over on what it was handed): its modules stop and what it changed is saved where it keeps its data.</summary>
@@ -1240,7 +1275,9 @@ public sealed class SuperuserHostState
 
 	void PruneAudit( SuperuserHost host )
 	{
-		var problem = _data.PruneAudit( _store, Now(), (int)Settings.Registry.Number( SuperuserCoreSettings.AuditRetention ) ) ?? "";
+		var days = Math.Clamp( (int)Settings.Registry.Number( SuperuserCoreSettings.AuditRetention ), SuperuserAuditFormat.MinimumKeptDays, SuperuserAuditFormat.MaximumKeptDays );
+		var problem = (Storage.Buffered is null ? _data.PruneAudit( _store, Now(), days )
+			: SuperuserDayParts.Prune( _store, SuperuserDailyLog.Folder, SuperuserUtc.Day( Now() - days * 86400L ), days )) ?? "";
 		if ( problem != "" && problem != _pruneError ) NotifyStaff( host, problem );
 		_pruneError = problem;
 	}

@@ -75,15 +75,122 @@ public static class SuperuserSandboxSettings
 		return string.IsNullOrEmpty( section ) ? "Sandbox: " + group : "Sandbox: " + group + " · " + section;
 	}
 
-	/// <summary>
-	/// On the host, with a value Superuser already checked against the listed kind and range: has Sandbox set it.
-	/// Null when it changed, else why not.
-	/// </summary>
-	public static string Change( SuperuserSandboxSettingsCache cache, string key, string value )
+	// Start with the game's live allowlist, never a file's keys. An absent or obsolete setting leaves the
+	// server's own configuration alone. ServerSettings.Set reports no event for an already matching limit.
+	public static void Restore( SuperuserSandboxSettingsCache cache, SuperuserHostState state )
 	{
+		if ( !Dedicated( state ) || cache.Baseline is not null ) return;
+		var baseline = new Dictionary<string, string>();
+		var files = state.Data.Settings;
+		var saved = files.Find( SuperuserSettingsFiles.GameModule );
+		var count = 0;
+		foreach ( var setting in ServerSettings.All )
+		{
+			if ( ++count > MaximumSettings ) break;
+			var key = setting.Name;
+			var known = SuperuserSandboxSettingTable.Find( key );
+			if ( known is null ) continue;
+			try
+			{
+				var now = SuperuserSandboxSettingTable.Read( key );
+				if ( saved is not null && saved.Value( key ) is not null )
+				{
+					var value = files.GameValue( known.Definition() );
+					if ( value is null ) Log.Warning( $"Superuser: ignored an invalid saved value for {key}." );
+					else if ( now != value )
+					{
+						if ( now is null ) cache.Seen[key] = value;
+						var problem = Apply( cache, known, key, value );
+						if ( problem is not null ) Log.Warning( $"Superuser: restoring {key}: {problem}" );
+						now = SuperuserSandboxSettingTable.Read( key );
+					}
+				}
+				if ( now is not null ) baseline[key] = now;
+			}
+			catch ( Exception e )
+			{
+				Log.Warning( $"Superuser: couldn't restore {key}: {e.Message}" );
+			}
+		}
+
+		cache.Baseline = baseline;
+		cache.Text = null;
+	}
+
+	static bool Dedicated( SuperuserHostState state ) =>
+		state is not null && state.IsReady && !state.IsMigrated && Networking.IsHost && Networking.IsDedicatedServer;
+
+	// Bare console changes don't raise Sandbox's admin event. Compare only readable settings, not limits
+	// guessed from their defaults. The initial sample is never a write.
+	public static void CheckConsole( SuperuserSandboxSettingsCache cache, SuperuserHostState state )
+	{
+		if ( !Dedicated( state ) || cache.Baseline is null ) return;
+		var count = 0;
+		foreach ( var setting in ServerSettings.All )
+		{
+			if ( ++count > MaximumSettings ) break;
+			var key = setting.Name;
+			if ( !cache.Baseline.ContainsKey( key ) ) continue;
+			var now = SuperuserSandboxSettingTable.Read( key );
+			if ( now == cache.Baseline[key] ) continue;
+			cache.Text = null;
+			state.Settings.Changed();
+			cache.Baseline[key] = now;
+			SaveExternal( state, SuperuserSandboxSettingTable.Find( key ), now );
+		}
+	}
+
+	// Only successful host changes reach here, either a Sandbox admin event or a change to a readable static.
+	public static void External( SuperuserSandboxSettingsCache cache, SuperuserHostState state, string key, string value )
+	{
+		if ( !Dedicated( state ) || cache.Baseline is null || !Listed( key ) ) return;
+		var known = SuperuserSandboxSettingTable.Find( key );
+		if ( known is null ) return;
+		var actual = SuperuserSandboxSettingTable.Read( key );
+		if ( actual is not null ) cache.Baseline[key] = actual;
+		SaveExternal( state, known, actual ?? value );
+	}
+
+	static void SaveExternal( SuperuserHostState state, SuperuserSandboxSetting known, string text )
+	{
+		var definition = known.Definition();
+		if ( definition.Refusal( text ) is not null ) return;
+		var failed = Save( state, known.Key, definition.Canonical( text ) );
+		if ( failed is not null ) Log.Warning( "Superuser: " + failed );
+	}
+
+	static string Save( SuperuserHostState state, string key, string value )
+	{
+		var saved = state.Data.Settings.Find( SuperuserSettingsFiles.GameModule );
+		if ( saved is not null && saved.Value( key ) == value ) return null;
+		var failed = state.Commit( SuperuserSettingsFiles.GameChange( key, value ) );
+		return failed is null ? null : $"{key} changed for this session but wasn't saved for restart: {failed.Message}";
+	}
+
+	/// <summary>Only remember a requested value once Sandbox accepted it. Restores call Apply directly.</summary>
+	public static string Change( SuperuserSandboxSettingsCache cache, SuperuserHostState state, string key, string value )
+	{
+		if ( !SuperuserHost.IsHostMachine() || state is null || !state.IsReady ) return "Only the host can change server settings.";
 		if ( !Listed( key ) ) return $"Sandbox has no server setting '{key}'.";
 		var known = SuperuserSandboxSettingTable.Find( key );
+		var persist = known is not null && Dedicated( state );
+		if ( persist )
+		{
+			var refused = state.Data.Settings.WriteProblem( SuperuserSettingsFiles.GameModule );
+			if ( refused is not null ) return refused;
+		}
 		var text = (value ?? "").Trim();
+		var problem = Apply( cache, known, key, text );
+		if ( problem is not null || !persist || !cache.Applied ) return problem;
+		var now = SuperuserSandboxSettingTable.Read( key );
+		if ( now is not null && cache.Baseline is not null ) cache.Baseline[key] = now;
+		var failed = Save( state, key, text );
+		if ( failed is not null ) state.Settings.Changed();
+		return failed;
+	}
+
+	static string Apply( SuperuserSandboxSettingsCache cache, SuperuserSandboxSetting known, string key, string text )
+	{
 		cache.Text = null;
 		cache.Applying = key;
 		cache.Applied = false;
@@ -105,15 +212,15 @@ public static class SuperuserSandboxSettings
 	/// <summary>
 	/// On the host, when Sandbox applied a change through ServerSettings.Set (its admin event: from Superuser or Sandbox's
 	/// settings page): remembers the value of a table setting scripts can't read, listed as its last seen value (the
-	/// Undo goes back to it). A change typed as a bare ConVar in the console raises no event and isn't seen.
+	/// Undo goes back to it). A bare limit ConVar in the console raises no event and isn't readable.
 	/// </summary>
 	public static void Saw( SuperuserSandboxSettingsCache cache, string key, string value )
 	{
 		var known = key is null ? null : SuperuserSandboxSettingTable.Find( key );
 		if ( known is null || SuperuserSandboxSettingTable.Read( key ) is not null ) return;
 		var text = (value ?? "").Trim();
-		var kind = known.Kind;
-		if ( kind == "integer" && SuperuserArgumentParser.IsInteger( text ) ) cache.Seen[key] = SuperuserArgumentParser.Whole( SuperuserArgumentParser.ReadInteger( text ) );
+		var definition = known.Definition();
+		if ( definition.Refusal( text ) is null ) cache.Seen[key] = definition.Canonical( text );
 	}
 
 	// Bounded as List is: a setting past the ones listed isn't offered, so it isn't changed either

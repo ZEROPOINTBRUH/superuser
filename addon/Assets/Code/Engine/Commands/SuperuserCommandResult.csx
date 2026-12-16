@@ -7,6 +7,7 @@ public sealed class SuperuserCommandResult
 	public string Outcome { get; private set; }
 	public string Message { get; private set; }
 	public string Undo { get; private set; } = "";
+	public JsonObject Listing { get; set; }
 
 	public SuperuserCommandResult( string outcome, string message )
 	{

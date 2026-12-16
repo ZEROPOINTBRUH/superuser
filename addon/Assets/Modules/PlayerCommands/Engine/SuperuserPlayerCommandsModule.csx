@@ -23,7 +23,9 @@ public sealed class SuperuserPlayerCommandsModule : SuperuserModule
 	public override void Stop()
 	{
 		var net = SuperuserPlayerCommandsNet.Find( Game.ActiveScene );
-		if ( net is not null ) net.GameObject.Destroy();
+		if ( net is null ) return;
+		if ( net.World is not null ) net.World.Cleanup.Finish( true );
+		net.GameObject.Destroy();
 	}
 
 	public override void OnCommand( string command, Connection caller )

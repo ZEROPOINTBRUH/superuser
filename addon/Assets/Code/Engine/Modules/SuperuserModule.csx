@@ -18,6 +18,9 @@ public class SuperuserModule
 	public virtual string Author() => "";
 	public virtual string Version() => "1.0";
 
+	/// <summary>Return false to require an owner to enable this module on first discovery. Saved switches take precedence.</summary>
+	public virtual bool EnabledByDefault() => true;
+
 	/// <summary>Ids of the modules this one needs, comma separated; they start first.</summary>
 	public virtual string Requires() => "";
 

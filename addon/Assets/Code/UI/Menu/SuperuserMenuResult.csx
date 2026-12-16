@@ -12,6 +12,8 @@ public sealed class SuperuserMenuResult
 	/// <summary>The host's answer ("Kicked Ralph."), "" while pending.</summary>
 	public string Text { get; set; } = "";
 
+	public JsonObject Listing { get; set; }
+
 	/// <summary>When it was asked (RealTime.Now).</summary>
 	public float AskedAt { get; set; }
 

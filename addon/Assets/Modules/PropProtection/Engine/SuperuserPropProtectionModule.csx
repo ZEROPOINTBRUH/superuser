@@ -10,6 +10,10 @@ public sealed class SuperuserPropProtectionModule : SuperuserModule
 	public const string OwnerPermission = "propprotection.owner";
 	public const string CleanPermission = "propprotection.clean";
 	public const string BuddiesPermission = "propprotection.buddies";
+	const string OwnersList = "propprotection.owners";
+	const string ModelsList = "propprotection.models";
+	const string EventsList = "propprotection.events";
+	SuperuserPropProtectionDiagnostics _diagnostics;
 	const string BuddiesFile = "propprotection.buddies";
 	const float TraceDistance = 4096f;
 
@@ -23,9 +27,13 @@ public sealed class SuperuserPropProtectionModule : SuperuserModule
 	{
 		Superuser.Permission( SuperuserPropProtectionState.Bypass, "Touch others' props",
 			"Physgun, carry, tool and damage the props of players with a lower rank (equal ranks follow the equal-rank setting).", "admin" );
-		Superuser.Permission( OwnerPermission, "See prop owners", "/propowner: who owns the prop you're looking at.", "moderator" );
-		Superuser.Permission( CleanPermission, "Clean up props", "/cleanprops: remove every prop of a player.", "moderator" );
+		Superuser.Permission( OwnerPermission, "See prop owners", "See who owns a prop, prop and model counts, awake bodies and recent activity.", "moderator" );
+		Superuser.Permission( CleanPermission, "Clean up props", "Remove props by player or by model, subject to rank immunity.", "moderator" );
 		Superuser.Permission( BuddiesPermission, "Buddies", "Let players share their props: /buddy, /unbuddy, /buddies and the context menu.", "player" );
+		Superuser.MenuList( OwnersList, OwnerPermission );
+		Superuser.MenuList( ModelsList, OwnerPermission );
+		Superuser.MenuList( EventsList, OwnerPermission );
+		_diagnostics = new SuperuserPropProtectionDiagnostics();
 		SuperuserPropProtectionSettings.Declare();
 		Commands();
 		var net = Ensure( Game.ActiveScene );
@@ -64,6 +72,17 @@ public sealed class SuperuserPropProtectionModule : SuperuserModule
 		if ( net is not null ) net.End();
 	}
 
+	public override string MenuPage( Connection caller, string list, string key, string search, int page )
+	{
+		var net = SuperuserPropProtectionNet.Find( Game.ActiveScene );
+		if ( net is null || !net.IsRunning ) return null;
+		var props = net.State.Props;
+		if ( list == OwnersList ) return _diagnostics.Owners( props, caller, key, search, page );
+		if ( list == ModelsList && key == "" ) return _diagnostics.Models( props, caller, search, page );
+		if ( list == EventsList && key == "" ) return SuperuserPropProtectionDiagnostics.Events( props.Activity );
+		return null;
+	}
+
 	static void Commands()
 	{
 		Superuser.Command( new SuperuserCommandDescriptor( "propowner", OwnerPermission, "Shows who owns the prop you're looking at.",
@@ -71,11 +90,24 @@ public sealed class SuperuserPropProtectionModule : SuperuserModule
 		Superuser.Command( new SuperuserCommandDescriptor( "cleanprops", CleanPermission, "Removes every prop a player spawned.",
 				SuperuserExecutionPolicy.ChangesState )
 			.Argument( SuperuserArgumentDescriptor.Player( "target", "Whose props to remove (online or by Steam ID).", SuperuserTargetPolicy.PunitiveAnyPlayer ) ) );
+		Superuser.Command( new SuperuserCommandDescriptor( "cleanmodel", CleanPermission, "Removes copies of a model selected in Performance, except those of protected players.",
+				SuperuserExecutionPolicy.ChangesState )
+			.Argument( SuperuserArgumentDescriptor.Text( "token", "Confirmation from the Models page in Performance." ) ) );
+		Superuser.Command( CategoryCommand() );
 		Superuser.Command( new SuperuserCommandDescriptor( "buddy", BuddiesPermission, "Lets a player touch your props.", SuperuserExecutionPolicy.ChangesState )
 			.Argument( SuperuserArgumentDescriptor.Player( "player", "Who may touch your props.", SuperuserTargetPolicy.AnyPlayer ) ) );
 		Superuser.Command( new SuperuserCommandDescriptor( "unbuddy", BuddiesPermission, "Stops a player touching your props.", SuperuserExecutionPolicy.ChangesState )
 			.Argument( SuperuserArgumentDescriptor.Player( "player", "Who may no longer touch your props.", SuperuserTargetPolicy.AnyPlayer ) ) );
 		Superuser.Command( new SuperuserCommandDescriptor( "buddies", BuddiesPermission, "Lists who may touch your props.", SuperuserExecutionPolicy.ReadOnly ) );
+	}
+
+	public static SuperuserCommandDescriptor CategoryCommand()
+	{
+		return new SuperuserCommandDescriptor( "cleancategory", CleanPermission, "Clear player-spawned NPCs or props. Includes your own, never map objects or protected players.",
+				SuperuserExecutionPolicy.ChangesState )
+			.Argument( SuperuserArgumentDescriptor.Choice( "category", "Props, all NPCs or a single NPC type.", new List<string> { "props", "npcs", "npc" } ) )
+			.Argument( SuperuserArgumentDescriptor.Choice( "confirmation", "Confirm permanent removal.", new List<string> { "confirm" } ) )
+			.Argument( SuperuserArgumentDescriptor.Text( "source", "Exact NPC prefab or class for a single type." ).Optional() );
 	}
 
 	public override void OnCommand( string command, Connection caller )
@@ -88,6 +120,11 @@ public sealed class SuperuserPropProtectionModule : SuperuserModule
 		}
 
 		var state = net.State;
+		if ( state.Props.Cleaning && (command == "cleanprops" || command == "cleanmodel" || command == "cleancategory") )
+		{
+			Superuser.Refuse( "conflict", "A prop cleanup is already running. Wait for it to finish." );
+			return;
+		}
 		switch ( command )
 		{
 			case "propowner":
@@ -95,6 +132,12 @@ public sealed class SuperuserPropProtectionModule : SuperuserModule
 				break;
 			case "cleanprops":
 				CleanProps( state, caller );
+				break;
+			case "cleanmodel":
+				CleanModel( state, caller );
+				break;
+			case "cleancategory":
+				CleanCategory( state, caller );
 				break;
 			case "buddy":
 				Befriend( state, caller, true );
@@ -122,6 +165,7 @@ public sealed class SuperuserPropProtectionModule : SuperuserModule
 
 	public override void OnLeave( Connection player )
 	{
+		_diagnostics.Left( player );
 		var net = SuperuserPropProtectionNet.Find( Game.ActiveScene );
 		if ( net is not null && net.IsRunning ) net.State.Left( player );
 	}
@@ -159,15 +203,55 @@ public sealed class SuperuserPropProtectionModule : SuperuserModule
 	static void CleanProps( SuperuserPropProtectionState state, Connection caller )
 	{
 		var target = Superuser.ArgPlayer( "target" );
-		var name = Who( state, target, caller );
-		if ( state.Props.CountOwnedBy( target ) == 0 )
+		if ( Superuser.IsHidden( target, caller ) )
 		{
-			Superuser.Refuse( "nochange", $"{name} has no props." );
+			Superuser.Refuse( "nochange", $"{target} has no props." );
 			return;
 		}
 
-		var removed = state.Props.Destroy( target );
-		Superuser.Reply( $"Removed {removed} {(removed == 1 ? "prop" : "props")} of {name}." );
+		var name = Who( state, target, caller );
+		var queued = state.Props.QueueCleanup( caller, "owner", target, name );
+		if ( queued == 0 ) Superuser.Refuse( "nochange", $"{name} has no removable props." );
+		else Superuser.Reply( $"Queued {queued} objects of {name} for cleanup." );
+	}
+
+	static void CleanCategory( SuperuserPropProtectionState state, Connection caller )
+	{
+		if ( caller is null || !Superuser.Has( caller, OwnerPermission ) )
+		{
+			Superuser.Refuse( "denied", "Only staff with prop owner access can clear a category." );
+			return;
+		}
+		var category = Superuser.ArgText( "category" ).ToLowerInvariant();
+		var source = Superuser.HasArg( "source" ) ? Superuser.ArgText( "source" ) : "";
+		if ( (category == "npc") != (source != "") || Superuser.ArgText( "confirmation" ).ToLowerInvariant() != "confirm" )
+		{
+			Superuser.Refuse( "invalid", "Choose a category or an exact NPC type in Performance." );
+			return;
+		}
+		var what = category == "props" ? "props" : category == "npcs" ? "NPCs" : source;
+		var queued = state.Props.QueueCleanup( caller, category, source, what );
+		if ( queued == 0 ) Superuser.Refuse( "nochange", $"No removable objects in {what}." );
+		else Superuser.Reply( $"Queued {queued} objects from {what} for cleanup." );
+	}
+
+	void CleanModel( SuperuserPropProtectionState state, Connection caller )
+	{
+		var path = _diagnostics.TakeModel( caller, Superuser.ArgText( "token" ) );
+		if ( path is null )
+		{
+			Superuser.Refuse( "invalid", "Select the model again in Performance. That confirmation is no longer valid." );
+			return;
+		}
+		if ( !Superuser.Has( caller, OwnerPermission ) )
+		{
+			Superuser.Refuse( "denied", "You can't see prop owners." );
+			return;
+		}
+
+		var queued = state.Props.QueueCleanup( caller, "model", path, path );
+		if ( queued == 0 ) Superuser.Refuse( "nochange", $"No copies of {path} that you can remove." );
+		else Superuser.Reply( $"Queued {queued} copies of {path} for cleanup." );
 	}
 
 	static void Befriend( SuperuserPropProtectionState state, Connection caller, bool add )

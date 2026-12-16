@@ -18,10 +18,10 @@ public static class SuperuserGameplayTests
 			&& Near( SuperuserGameplayDamage.Scaled( 10f, float.NaN, -1f, false, 1f ), 10f ) && SuperuserGameplayDamage.Scaled( float.PositiveInfinity, 100f, 100f, true, 100f ) == SuperuserGameplayDamage.MaximumDamage );
 
 		var values = new int[SuperuserGameplayMovement.Values];
-		var text = SuperuserGameplayMovement.Entry( "76561199000000011", new[] { 200, 400, 0, 500, 250, 0 } ) + ";" + SuperuserGameplayMovement.Entry( "76561199000000001", new[] { 1, 2, 3, 4, 5, -9 } );
-		Check( failures, "movement round trip", SuperuserGameplayMovement.Find( text, "76561199000000001", values ) && values[0] == 1 && values[5] == 0 );
+		var text = SuperuserGameplayMovement.Entry( "76561199000000011", new[] { 200, 400, 0, 500, 250, 0, 0 } ) + ";" + SuperuserGameplayMovement.Entry( "76561199000000001", new[] { 1, 2, 3, 4, 5, -9, 175 } );
+		Check( failures, "movement round trip", SuperuserGameplayMovement.Find( text, "76561199000000001", values ) && values[0] == 1 && values[5] == 0 && values[6] == 175 );
 		Check( failures, "movement finds whole ids only", !SuperuserGameplayMovement.Find( text, "6561199000000001", values ) && SuperuserGameplayMovement.Find( text, "76561199000000011", values ) && values[3] == 500 );
-		Check( failures, "malformed movement is ignored", !SuperuserGameplayMovement.Find( "1:1,2,x,4,5,6", "1", values ) && values[0] == 0 );
+		Check( failures, "malformed movement is ignored", !SuperuserGameplayMovement.Find( "1:1,2,x,4,5,6,7", "1", values ) && values[0] == 0 );
 
 		var ranks = new SuperuserGameplayRanks();
 		var read = ranks.Read( "{\"players\":[{\"steamId\":\"1\",\"rank\":\"admin\",\"immunity\":50}]}" );

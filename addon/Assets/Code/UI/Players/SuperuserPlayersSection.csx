@@ -71,7 +71,11 @@ public sealed class SuperuserPlayersSection : SuperuserMenuSection
 		_profile = new SuperuserPlayerProfile( false );
 		System.Action back = () => { ShowList(); };
 		_profile.BackTo = back;
-		System.Action popOut = () => { PopOut( _profile.SteamId ); };
+		System.Action popOut = () =>
+		{
+			OpenWindow( _body, _profile.SteamId );
+			ShowList();
+		};
 		_profile.PopOutTo = popOut;
 		System.Action<string> open = Open;
 		_profile.OpenOther = open;
@@ -361,27 +365,35 @@ public sealed class SuperuserPlayersSection : SuperuserMenuSection
 		return true;
 	}
 
-	// The profile in place moves into a window of its own (at most four; the oldest gives way) and the list comes back
-	void PopOut( string steamId )
+	// All sections share the same four profile windows, even before the Players list has been built.
+	public void OpenWindow( Sandbox.UI.Panel from, string steamId )
 	{
-		if ( steamId == "" ) return;
+		var root = SuperuserMenuSections.Root( from );
+		if ( root is null || string.IsNullOrEmpty( steamId ) ) return;
 		for ( int i = _windows.Count - 1; i >= 0; i-- )
+		{
 			if ( !_frames[i].IsValid() ) Drop( i );
+			else if ( _windows[i].SteamId == steamId )
+			{
+				if ( _frames[i].IsMinimised ) _frames[i].ToggleMinimised();
+				root.SetChildIndex( _frames[i], root.ChildrenCount - 1 );
+				return;
+			}
+		}
 		if ( _windows.Count >= MostWindows ) CloseWindow( _windows[0].Key );
 		var window = new SuperuserWindow( "Player", "superuser/windows/player.json", 420f, 320f, 560f, 640f, true );
 		window.AddClass( "players-window" );
 		window.Body.AddClass( "flush" );
 		var view = window.Body.AddChild( new SuperuserPlayerProfile( true ) );
-		System.Action<string> open = Open;
+		System.Action<string> open = id => { root.Go( "players", id ); };
 		view.OpenOther = open;
 		var key = view.Key;
 		System.Action close = () => { CloseWindow( key ); };
 		window.AddClose( close );
 		_windows.Add( view );
 		_frames.Add( window );
-		SuperuserMenuSections.Adopt( _body, window );
+		root.Adopt( window );
 		view.Show( steamId );
-		ShowList();
 	}
 
 	void CloseWindow( int key )

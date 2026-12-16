@@ -25,6 +25,7 @@ public sealed class SuperuserHost : Component, Component.IDamageable.IEvents, Co
 	[Sync( SyncFlags.FromHost )] public string VanishSeers { get; set; } = "";
 
 	SuperuserHostState _state;
+	bool _storageFailed;
 	SuperuserClientState _client = new SuperuserClientState();
 	SuperuserScreenshotClient _shots;
 	SuperuserVanishView _vanish;
@@ -53,7 +54,8 @@ public sealed class SuperuserHost : Component, Component.IDamageable.IEvents, Co
 	{
 		if ( IsHostMachine() )
 		{
-			if ( _state is null ) Begin();
+			if ( _state is null && !_storageFailed ) Begin();
+			if ( _state is null ) return;
 			if ( Networking.IsActive && !GameObject.Network.Active ) GameObject.NetworkSpawn( true, null );
 			_state.Update( this );
 			if ( Networking.IsActive && _state.Handoff.IsCarrying ) _handoff = SuperuserHandoff.Keep( Scene, _handoff, _state );
@@ -70,7 +72,19 @@ public sealed class SuperuserHost : Component, Component.IDamageable.IEvents, Co
 	{
 		if ( !_tookOver )
 		{
-			_state = new SuperuserHostState();
+			SuperuserStore store;
+			try
+			{
+				store = SuperuserStorage.Open();
+			}
+			catch ( Exception e )
+			{
+				// Never start fresh on disk when a configured database is missing.
+				_storageFailed = true;
+				Log.Error( "Superuser stopped: storage could not open. " + e.Message );
+				return;
+			}
+			_state = new SuperuserHostState( store );
 			return;
 		}
 

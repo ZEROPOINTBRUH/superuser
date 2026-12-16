@@ -32,4 +32,15 @@ public sealed class SuperuserMenuSetting
 	/// <summary>Its value as text, and its default.</summary>
 	public string Value { get; set; } = "";
 	public string Default { get; set; } = "";
+
+	Dictionary<string, string> _overrides;
+
+	public void SetOverride( string rank, string value )
+	{
+		_overrides ??= new Dictionary<string, string>();
+		_overrides[rank] = value;
+	}
+
+	/// <summary>Null inherits the server value. An empty string is a real override, e.g. no blocked tools.</summary>
+	public string Override( string rank ) => _overrides is not null && _overrides.ContainsKey( rank ) ? _overrides[rank] : null;
 }

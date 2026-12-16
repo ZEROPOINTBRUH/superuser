@@ -112,7 +112,9 @@ public sealed class SuperuserSandboxAdapter : SuperuserGameAdapter, Global.IConn
 
 	public override string GameSettings() => SuperuserSandboxSettings.List( _settings );
 
-	public override string ChangeGameSetting( Connection caller, string key, string value ) => SuperuserSandboxSettings.Change( _settings, key, value );
+	public override void RestoreGameSettings() => SuperuserSandboxSettings.Restore( _settings, State() );
+
+	public override string ChangeGameSetting( Connection caller, string key, string value ) => SuperuserSandboxSettings.Change( _settings, State(), key, value );
 
 	// A setting changed through ServerSettings.Set outside Superuser (Sandbox's settings page or menu bar, another
 	// addon's code, an engine ConVar): logged in the audit. Sandbox names the host's own connection for anything run on
@@ -131,6 +133,8 @@ public sealed class SuperuserSandboxAdapter : SuperuserGameAdapter, Global.IConn
 
 		var state = State();
 		if ( state is null || !state.IsReady ) return;
+		state.Settings.Changed();
+		SuperuserSandboxSettings.External( _settings, state, e.Setting, e.Value );
 		var remote = e.Caller is not null && !e.Caller.IsHost;
 		var actor = remote ? SuperuserHostState.PlayerId( e.Caller ) ?? SuperuserRankResolver.Console : SuperuserRankResolver.Console;
 		var name = remote ? e.Caller.DisplayName : "Console";
@@ -148,6 +152,8 @@ public sealed class SuperuserSandboxAdapter : SuperuserGameAdapter, Global.IConn
 		if ( RealTime.Now - _watchedAt >= WatchSeconds )
 		{
 			_watchedAt = RealTime.Now;
+			if ( _settings.Baseline is not null && host.State is not null && host.State.IsReady )
+				SuperuserSandboxSettings.CheckConsole( _settings, host.State );
 			foreach ( var player in Scene.GetAllComponents<Player>() ) SuperuserSandboxGrabHook.Attach( player.GameObject );
 			if ( host.State is not null && host.State.Vanish.Count > 0 ) SuperuserSandboxVanishGrab.AttachAll( Scene );
 		}

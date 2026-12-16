@@ -247,6 +247,7 @@ public static class SuperuserMenuHostRows
 		rank.Id = Text( json, "id" );
 		rank.Title = Text( json, "title" );
 		rank.Immunity = Int( json, "immunity" );
+		rank.EffectiveImmunity = Int( json, "effectiveImmunity" );
 		rank.Parents = Texts( json, "parents" );
 		rank.Members = Int( json, "members" );
 		rank.Allowed = Texts( json, "allowed" );
@@ -337,6 +338,8 @@ public static class SuperuserMenuHostRows
 			default: argument = Bool( json, "remainder" ) ? SuperuserArgumentDescriptor.Remainder( name, description ) : SuperuserArgumentDescriptor.Text( name, description ); break;
 		}
 
+		if ( kind == "text" && json["choices"] is JsonArray options && options.Count > 0 )
+			argument.SuggestText( Texts( json, "choices" ) );
 		if ( Bool( json, "bounded" ) ) argument.Between( Number( json, "min" ), Number( json, "max" ) );
 		if ( Bool( json, "optional" ) ) argument.Optional();
 		return argument;

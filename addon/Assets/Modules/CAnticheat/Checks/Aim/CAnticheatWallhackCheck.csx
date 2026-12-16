@@ -55,6 +55,11 @@ public sealed class CAnticheatWallhackCheck : CAnticheatCheck
 
 	public override void OnTick( int budget )
 	{
+		var module = Runtime as CAnticheatModule;
+		if ( module is null || !module.AimReady ) return;
+		// A pair walk can span a stall. Discard the cached view and require both target positions after it.
+		var since = module.AimHealth.Since;
+		if ( _at - Past < since ) _lookerReady = false;
 		var now = RealTime.Now;
 		var scene = Game.ActiveScene;
 		if ( scene is null ) return;
@@ -86,7 +91,7 @@ public sealed class CAnticheatWallhackCheck : CAnticheatCheck
 			if ( !_lookerReady )
 			{
 				_lookerReady = true;
-				_lookerOk = Prepare( player );
+				_lookerOk = Prepare( player ) && _at - Past >= since;
 			}
 
 			if ( !_lookerOk ) continue;

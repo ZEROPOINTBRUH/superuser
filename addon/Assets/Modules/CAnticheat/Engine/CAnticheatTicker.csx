@@ -6,6 +6,12 @@ public sealed class CAnticheatTicker : Component, Component.IDamageable.IEvents
 {
 	public CAnticheatModule Module { get; set; }
 
+	protected override void OnFixedUpdate()
+	{
+		var module = Module;
+		if ( module is not null && module.Config.On ) module.AimHealth.Tick( RealTime.NowDouble );
+	}
+
 	protected override void OnUpdate()
 	{
 		var module = Module;

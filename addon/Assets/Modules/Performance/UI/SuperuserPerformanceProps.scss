@@ -1,0 +1,44 @@
+@import "/Code/UI/Controls/SuperuserPalette.scss";
+
+.performance-props
+{
+	flex-basis: 0;
+	min-width: 0;
+
+	.table-body { flex-basis: 0; }
+	.header-cell, .table-cell { padding: 0 $s-1; }
+	.perf-number, .perf-rate, .perf-action { flex-shrink: 0; }
+	.perf-number { width: 13%; min-width: 62px; max-width: 112px; }
+	.perf-rate { width: 16%; min-width: 94px; max-width: 128px; }
+	.perf-action { width: 88px; }
+	.table-row { cursor: default; }
+	.perf-profile { cursor: pointer; }
+	.perf-model { display: none; }
+
+	&.perf-models
+	{
+		.perf-player { display: none; }
+		.perf-model { display: flex; }
+		.table-row { height: 40px; cursor: default; }
+		.perf-profile .perf-owner { cursor: pointer; }
+	}
+
+	.perf-thumbnail
+	{
+		width: 32px;
+		height: 32px;
+		flex-shrink: 0;
+		justify-content: center;
+		align-items: center;
+		background-color: $bg-well;
+		background-size: contain;
+		background-position: center;
+		background-repeat: no-repeat;
+		color: $text-2;
+		font-size: 18px;
+
+		.hidden { display: none; }
+	}
+}
+
+.perf-target { align-items: center; gap: $s-2; min-width: 0; }

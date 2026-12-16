@@ -33,6 +33,9 @@ public sealed class SuperuserPlayerProfile : Sandbox.UI.Panel
 	Sandbox.UI.Label _id;
 	Sandbox.UI.Panel _family;
 	SuperuserPlayerActions _actions;
+	Sandbox.UI.Panel _assignments;
+	SuperuserButton _changeRank;
+	SuperuserButton _changePrefix;
 	Sandbox.UI.Panel _refusedBar;
 	Sandbox.UI.Label _refusedText;
 	Sandbox.UI.Label _loading;
@@ -128,6 +131,13 @@ public sealed class SuperuserPlayerProfile : Sandbox.UI.Panel
 			System.Action pop = () => { var fn = PopOutTo; if ( fn is not null ) fn.Invoke(); };
 			tools.AddChild( new SuperuserIconButton( "pop-out", SuperuserLocale.Text( "Open in its own window" ), "", pop ) );
 		}
+
+		// Separate from the moderation icons so both actions fit even in a narrow profile window.
+		_assignments = AddChild<Sandbox.UI.Panel>( "player-assignments hidden" );
+		System.Action rank = () => { SuperuserPlayerAssignment.Open( this, _data, _head, true ); };
+		System.Action prefix = () => { SuperuserPlayerAssignment.Open( this, _data, _head, false ); };
+		_changeRank = _assignments.AddChild( new SuperuserButton( SuperuserLocale.Text( "Change rank" ), "secondary", rank ) );
+		_changePrefix = _assignments.AddChild( new SuperuserButton( SuperuserLocale.Text( "Change prefix" ), "secondary", prefix ) );
 	}
 
 	void BuildRefused()
@@ -238,6 +248,7 @@ public sealed class SuperuserPlayerProfile : Sandbox.UI.Panel
 		_id.Text = steamId;
 		_family.DeleteChildren( true );
 		_actions.Clear( steamId );
+		_assignments.AddClass( "hidden" );
 		_refusedBar.AddClass( "hidden" );
 		_loading.Text = SuperuserLocale.Text( "Loading player" );
 		_loading.SetClass( "hidden", steamId == "" );
@@ -288,6 +299,12 @@ public sealed class SuperuserPlayerProfile : Sandbox.UI.Panel
 			else Fill( head );
 		}
 		if ( _head is null ) return;
+		var rank = SuperuserPlayerAssignment.Allowed( _data, _head, true );
+		var prefix = SuperuserPlayerAssignment.Allowed( _data, _head, false );
+		_assignments.SetClass( "hidden", !rank && !prefix );
+		_changeRank.SetClass( "hidden", !rank );
+		_changePrefix.SetClass( "hidden", !prefix );
+		_refusedBar.SetClass( "hidden", rank || prefix || _refusedText.Text == "" );
 		var flagged = FlagsShown();
 		var hasHist = _head.HistoryCount >= 0;
 		_moderation.Refresh( _data, hasHist && (_tab == "overview" || _tab == "moderation"), hasHist && _tab == "moderation" );
@@ -314,9 +331,7 @@ public sealed class SuperuserPlayerProfile : Sandbox.UI.Panel
 		_rank.TooltipClass = "superuser-tooltip";
 		State();
 		Family( head );
-		var refused = _actions.Set( head.SteamId, head.Name, head.Actions, head.Refused, head.Restrictions, head.NotesCount );
-		_refusedText.Text = refused;
-		_refusedBar.SetClass( "hidden", refused == "" );
+		_refusedText.Text = _actions.Set( head.SteamId, head.Name, head.Actions, head.Refused, head.Restrictions, head.NotesCount );
 		UpdateTabs( head );
 		_moderation.Fill( head );
 		FillOverview( head );

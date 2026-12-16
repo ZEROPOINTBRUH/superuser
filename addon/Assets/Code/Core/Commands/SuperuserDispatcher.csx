@@ -65,7 +65,10 @@ public sealed class SuperuserDispatcher
 	{
 		var allowed = new List<SuperuserCommandDescriptor>();
 		for ( var i = 0; i < _commands.Count; i++ )
+		{
+			if ( _commands[i].Name == "storage" && !resolver.MayEditRanks( actor ).IsAllowed ) continue;
 			if ( _open[i] || resolver.Explain( actor, _commands[i].PermissionFor( resolver, actor ) ).IsAllowed ) allowed.Add( _commands[i] );
+		}
 		return allowed;
 	}
 

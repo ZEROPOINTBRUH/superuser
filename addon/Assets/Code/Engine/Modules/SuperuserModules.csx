@@ -84,16 +84,17 @@ public sealed class SuperuserModules
 		_faultedAt.Add( -100f );
 	}
 
-	// Modules seen for the first time follow the new-module setting, and owners hear about them
+	// Both the server and the module must allow automatic activation on first discovery.
 	void Introduce( SuperuserHostState state, SuperuserHost host )
 	{
 		var switches = state.Data.Modules;
-		foreach ( var entry in _entries )
+		for ( var i = 0; i < _entries.Count; i++ )
 		{
+			var entry = _entries[i];
 			if ( entry.State == "skipped" || !SuperuserKey.IsValid( entry.Id ) || switches.IsKnown( entry.Id ) ) continue;
 			try
 			{
-				switches.Set( entry.Id, switches.EnableNewModules );
+				switches.Set( entry.Id, switches.EnableNewModules && _instances[i].EnabledByDefault() );
 			}
 			catch ( Exception e )
 			{
@@ -102,7 +103,7 @@ public sealed class SuperuserModules
 			}
 
 			state.Data.MarkModules();
-			var now = switches.EnableNewModules ? "it is on" : "turn it on with /module " + entry.Id + " on";
+			var now = switches.IsEnabled( entry.Id ) ? "it is on" : "turn it on with /module " + entry.Id + " on";
 			state.InformStaff( host, $"New module found: {Label( entry )}; {now}." );
 		}
 	}
@@ -203,7 +204,9 @@ public sealed class SuperuserModules
 
 		var replies = invocation.Replies();
 		if ( invocation.Refusal != "" ) return SuperuserCommandResult.Refused( invocation.Refusal, replies );
-		return SuperuserCommandResult.Undoable( replies == "" ? "Done." : replies, invocation.UndoLines() );
+		var answer = SuperuserCommandResult.Undoable( replies == "" ? "Done." : replies, invocation.UndoLines() );
+		answer.Listing = invocation.Listing;
+		return answer;
 	}
 
 	// ---- Events (on the host). Each module's call is guarded; a cancel counts even when the module throws after it.

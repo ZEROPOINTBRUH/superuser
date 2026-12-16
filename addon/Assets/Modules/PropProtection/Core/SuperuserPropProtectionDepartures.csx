@@ -44,16 +44,29 @@ public sealed class SuperuserPropProtectionDepartures
 		if ( steamId is not null ) _leftAt.Remove( steamId );
 	}
 
+	public bool Due( string id, long now, long seconds )
+	{
+		if ( seconds <= 0 || !IsAway( id ) ) return false;
+		var left = _leftAt[id];
+		return left == long.MinValue || now - left >= seconds;
+	}
+
+	// Keep a removal pending until the last batch so a returning owner can reclaim what remains.
+	public string FirstDue( long now, long seconds )
+	{
+		if ( seconds > 0 )
+			foreach ( var id in _leftAt.Keys )
+				if ( Due( id, now, seconds ) ) return id;
+		return null;
+	}
+
 	/// <summary>Those away at least <c>seconds</c> (none when seconds is 0 or less: never clean), taken off the list.</summary>
 	public List<string> TakeDue( long now, long seconds )
 	{
 		var due = new List<string>();
 		if ( seconds <= 0 || _leftAt.Count == 0 ) return due;
 		foreach ( var id in _leftAt.Keys )
-		{
-			var left = _leftAt[id];
-			if ( left == long.MinValue || now - left >= seconds ) due.Add( id );
-		}
+			if ( Due( id, now, seconds ) ) due.Add( id );
 
 		foreach ( var id in due ) _leftAt.Remove( id );
 		return due;

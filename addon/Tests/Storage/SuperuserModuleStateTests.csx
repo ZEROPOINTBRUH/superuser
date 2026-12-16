@@ -12,6 +12,7 @@ public static class SuperuserModuleStateTests
 	{
 		var failures = new List<string>();
 		Settings( failures );
+		GameSettings( failures );
 		Files( failures );
 		Grants( failures );
 		return failures;
@@ -38,6 +39,35 @@ public static class SuperuserModuleStateTests
 		var saved = Load( store ).Settings.Find( "example" );
 		Check( failures, "settings save into the module's file", store.Read( "superuser/modules/example/settings.a.json" ) is not null && saved is not null
 			&& saved.Override( "example.maxprops", "moderator" ) == "50" && saved.Preset( "night" )["example.maxprops"] == "3" );
+	}
+
+	static void GameSettings( List<string> failures )
+	{
+		var store = new SuperuserMemoryStore();
+		var props = new SuperuserSettingDefinition( "sandbox", "sandbox.limit.props", "integer", "200", -1, 400, "", "", "", "Props", "", false );
+		var pvp = new SuperuserSettingDefinition( "sandbox", "sandbox.allow.pvp", "bool", "true", 0, 0, "", "", "", "PvP", "", false );
+		var journal = Opened( store );
+		var saved = journal.Commit( store, SuperuserSettingsFiles.GameChange( props.Key, "-1" ) ) is null
+			&& journal.Commit( store, SuperuserSettingsFiles.GameChange( props.Key, "0" ) ) is null;
+		var after = Replayed( store );
+		Check( failures, "only explicitly changed game settings replay, including zero", saved && after.Settings.GameValue( props ) == "0"
+			&& after.Settings.GameValue( pvp ) is null );
+		var reset = SuperuserSettingsFiles.GameChange( props.Key, props.Default );
+		var toggle = SuperuserSettingsFiles.GameChange( pvp.Key, "false" );
+		var applied = reset.Apply( after, Noon ) is null && toggle.Apply( after, Noon ) is null;
+		for ( var call = 0; call < 20 && after.IsDirty; call++ ) after.SaveNext( store, Noon );
+		var files = Load( store ).Settings;
+		Check( failures, "a reset supersedes the old limit and a false toggle survives disk reload", applied
+			&& files.GameValue( props ) == "200" && files.GameValue( pvp ) == "false" );
+
+		var values = files.Module( SuperuserSettingsFiles.GameModule );
+		values.Set( props.Key, "", "401" );
+		values.Set( props.Key, "admin", "10" );
+		values.Set( pvp.Key, "", "unknown" );
+		var other = new SuperuserSettingDefinition( "example", "example.text", "text", "", 0, 0, "", "", "", "Other", "", false );
+		values.Set( other.Key, "", "untyped" );
+		Check( failures, "a stale range, a rank override, invalid toggles and untyped entries cannot set game values",
+			files.GameValue( props ) is null && files.GameValue( pvp ) is null && files.GameValue( other ) is null );
 	}
 
 	static void Files( List<string> failures )

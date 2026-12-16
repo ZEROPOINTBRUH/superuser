@@ -26,7 +26,7 @@ public sealed class SuperuserRanksPermissions : Sandbox.UI.Panel
 		_scope.AddClass( "ranks-scope" );
 		_scope.Add( "granted", SuperuserLocale.Text( "Granted" ), "", SuperuserLocale.Text( "Keys this rank allows or denies, itself or through the ranks it inherits." ) );
 		_scope.Add( "permissions", SuperuserLocale.Text( "All" ), "", SuperuserLocale.Text( "Every permission the server knows." ) );
-		_scope.Set( "granted", false );
+		_scope.Set( "permissions", false );
 		System.Action<string> scoped = value => { Ask(); };
 		_scope.Changed = scoped;
 		bar = AddChild<Sandbox.UI.Panel>( "ranks-toolbar" );
@@ -61,7 +61,7 @@ public sealed class SuperuserRanksPermissions : Sandbox.UI.Panel
 		if ( !fresh ) return;
 		_search.Text = "";
 		_typed = "";
-		_scope.Set( "granted", false );
+		_scope.Set( "permissions", false );
 		Ask();
 	}
 

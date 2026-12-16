@@ -18,7 +18,7 @@ public static class SuperuserGameplayNames
 		if ( dot > 0 ) text = text.Substring( 0, dot );
 		if ( text.Length > 4 && text.EndsWith( "tool" ) ) text = text.Substring( 0, text.Length - 4 );
 		else if ( text.Length > 6 && text.EndsWith( "weapon" ) ) text = text.Substring( 0, text.Length - 6 );
-		return text;
+		return text == "resizer" ? "inflator" : text;
 	}
 
 	/// <summary>The normal names in a setting's list (at most <see cref="MaximumNames"/>, no blanks or repeats).</summary>
@@ -38,6 +38,7 @@ public static class SuperuserGameplayNames
 	/// <summary>Whether a name is allowed: not in <c>denied</c>, and in <c>allowed</c> unless that list is empty.</summary>
 	public static bool Allows( string name, string allowed, string denied )
 	{
+		if ( string.IsNullOrEmpty( allowed ) && string.IsNullOrEmpty( denied ) ) return true;
 		var normal = Normal( name );
 		if ( List( denied ).Contains( normal ) ) return false;
 		var only = List( allowed );

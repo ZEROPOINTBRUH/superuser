@@ -19,7 +19,7 @@ public static class SuperuserModulePlan
 			if ( entry.State == "skipped" ) continue;
 			var problem = Problem( entry, ids, candidates.Count );
 			if ( problem is not null ) entry.Mark( "skipped", problem );
-			else if ( !switches.IsEnabled( entry.Id ) ) entry.Mark( "disabled", "Turned off by an owner." );
+			else if ( !switches.IsEnabled( entry.Id ) ) entry.Mark( "disabled", "An owner can enable this module." );
 			else candidates.Add( entry );
 			if ( SuperuserKey.IsValid( entry.Id ) ) ids.Add( entry.Id );
 		}

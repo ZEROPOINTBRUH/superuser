@@ -28,11 +28,13 @@ public sealed class SuperuserPlayerCommandsWorld
 
 	public SuperuserPlayerCommandsFires Fires { get; private set; } = new SuperuserPlayerCommandsFires();
 	public SuperuserPlayerCommandsSpawns Spawns { get; private set; } = new SuperuserPlayerCommandsSpawns();
+	public SuperuserPlayerCommandsCleanup Cleanup { get; private set; } = new SuperuserPlayerCommandsCleanup();
 	public SuperuserPlayerCommandsServer Server { get; private set; } = new SuperuserPlayerCommandsServer();
 	public SuperuserPlayerCommandsIds Ids { get; private set; } = new SuperuserPlayerCommandsIds();
 
 	public void Update( SuperuserPlayerCommandsNet net )
 	{
+		if ( !net.GameObject.IsDestroyed ) Cleanup.Step( net.Scene );
 		if ( _heldChanged )
 		{
 			_heldChanged = false;

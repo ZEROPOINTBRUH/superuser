@@ -69,6 +69,7 @@ public static class SuperuserMenuRankLists
 		json["id"] = JsonValue.Create( id );
 		json["title"] = JsonValue.Create( SuperuserMenuJson.Title( id ) );
 		json["immunity"] = JsonValue.Create( group is null ? SuperuserOwners.OwnerImmunity : group.Immunity );
+		json["effectiveImmunity"] = JsonValue.Create( group is null ? SuperuserOwners.OwnerImmunity : state.Resolver.GroupLevel( id ) );
 		json["parents"] = SuperuserMenuJson.Texts( group is null ? new List<string>() : group.Parents() );
 		json["members"] = JsonValue.Create( id == SuperuserRanks.PlayerGroup ? 0 : counts.ContainsKey( id ) ? counts[id] : 0 );
 		if ( !full ) return json;

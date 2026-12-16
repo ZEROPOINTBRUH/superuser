@@ -28,11 +28,23 @@ public sealed class SuperuserMenuAudit
 	Connection _exportFor;
 	float _sweptAt = -1000f;
 	long _bytes;
+	bool _daily;
+	string _dayText;
+	int _end;
+	bool _damaged;
+	public bool Exporting => _exportParts is not null;
+
+	public void Converted( SuperuserHostState state )
+	{
+		_daily = true;
+		List( state.Store );
+		_next = _parts.Count;
+	}
 
 	public string LastExport { get; private set; } = "";
 
 	/// <summary>Whether the kept entries are still loading from disk.</summary>
-	public bool IsLoading => _parts is null || _next < _parts.Count || _reader is not null;
+	public bool IsLoading => _parts is null || _next < _parts.Count || _reader is not null || _dayText is not null;
 
 	public void Update( SuperuserHostState state, SuperuserHost host, SuperuserMenuHost menu )
 	{
@@ -86,11 +98,13 @@ public sealed class SuperuserMenuAudit
 	{
 		if ( _parts is null )
 		{
+			_daily = state.Storage.Buffered is not null;
 			List( state.Store );
 			_next = 0;
 			return false;
 		}
 
+		if ( _daily ) return ReadDay( state, host );
 		if ( _reader is null )
 		{
 			if ( _entries.Count >= KeptEntries ) _next = _parts.Count;
@@ -115,16 +129,54 @@ public sealed class SuperuserMenuAudit
 		return !IsLoading;
 	}
 
+	// Parse newest first, one bounded batch per frame. A malformed line never hides the rest of the day.
+	bool ReadDay( SuperuserHostState state, SuperuserHost host )
+	{
+		if ( _dayText is null )
+		{
+			if ( _next >= _parts.Count ) return true;
+			_dayText = state.Store.Read( _parts[_next++] ) ?? "";
+			_end = _dayText.Length;
+			_damaged = false;
+		}
+		var path = _parts[_next - 1];
+		var day = Day( path );
+		for ( var i = 0; i < 64 && _end > 0 && _entries.Count < KeptEntries; i++ )
+		{
+			var start = _dayText.LastIndexOf( '\n', _end - 1 ) + 1;
+			var length = _end - start;
+			_end = start - 1;
+			if ( length == 0 ) continue;
+			try
+			{
+				var entry = SuperuserAuditFormat.ReadEntry( SuperuserJson.Parse( _dayText.Substring( start, length ) ), path );
+				if ( SuperuserUtc.Day( entry.Time ) != day ) throw new Exception( "Entry on the wrong day." );
+				if ( Keep( entry ) ) _entries.Add( entry );
+			}
+			catch ( Exception e )
+			{
+				if ( _damaged ) continue;
+				_damaged = true;
+				var failed = state.Store.Write( path + ".corrupt", _dayText );
+				state.NotifyStaff( host, $"Damaged log entries in {path} were skipped: {e.Message} {failed}" );
+			}
+		}
+		if ( _entries.Count >= KeptEntries ) _next = _parts.Count;
+		if ( _end <= 0 || _entries.Count >= KeptEntries ) _dayText = null;
+		return !IsLoading;
+	}
+
 	void List( SuperuserStore store )
 	{
 		_parts = Parts( store );
 		_bytes = 0;
-		foreach ( var part in _parts ) _bytes += store.Size( part + ".a.json" ) + store.Size( part + ".b.json" );
+		foreach ( var part in _parts ) _bytes += _daily ? store.Size( part ) : store.Size( part + ".a.json" ) + store.Size( part + ".b.json" );
 	}
 
 	// Every day part's base path (superuser/audit/2026-12-05.1), newest first
-	static List<string> Parts( SuperuserStore store )
+	List<string> Parts( SuperuserStore store )
 	{
+		if ( _daily ) return SuperuserDailyLog.Parts( store );
 		var bases = new List<string>();
 		var seen = new HashSet<string>();
 		var files = store.Files( Folder );
@@ -142,7 +194,7 @@ public sealed class SuperuserMenuAudit
 	}
 
 	// By day, then by part number (2026-12-05 < 2026-12-05.2 < 2026-12-05.10)
-	static int Compare( string a, string b )
+	public static int Compare( string a, string b )
 	{
 		var day = string.CompareOrdinal( Day( a ), Day( b ) );
 		return day != 0 ? day : Part( a ).CompareTo( Part( b ) );
@@ -335,6 +387,11 @@ public sealed class SuperuserMenuAudit
 		if ( _exportParts is not null ) return SuperuserCommandResult.Refused( "conflict", "An export is already being written; try again when it's done." );
 		var days = range == "24h" ? 1 : range == "7d" ? 7 : range == "30d" ? 30 : range == "all" ? SuperuserAuditFormat.MaximumKeptDays : 0;
 		if ( days == 0 ) return SuperuserCommandResult.Refused( "invalid", "Export 24h, 7d, 30d or all." );
+		if ( _daily )
+		{
+			var failed = state.Storage.Buffered.Logs.Flush();
+			if ( failed is not null ) return SuperuserCommandResult.Refused( "storage", failed );
+		}
 		var now = SuperuserHostState.Now();
 		var from = SuperuserUtc.Day( now - (long)(days - 1) * 86400 );
 		var parts = new List<string>();
@@ -354,6 +411,13 @@ public sealed class SuperuserMenuAudit
 		if ( _exported < _exportParts.Count )
 		{
 			var path = _exportParts[_exported++];
+			if ( path.EndsWith( ".ndjson" ) )
+			{
+				var text = state.Store.Read( path );
+				var error = string.IsNullOrEmpty( text ) ? "it couldn't be read" : state.Store.Write( _exportFolder + "/" + path.Substring( path.LastIndexOf( '/' ) + 1 ), text );
+				if ( error is not null ) Finish( state, host, menu, $"The export stopped at {path}: {error}" );
+				return;
+			}
 			var file = new SuperuserDocumentFile( SuperuserAuditFormat.Kind, SuperuserAuditFormat.Schema, path );
 			file.Open( state.Store, SuperuserHostState.Now() );
 			var failed = file.Text is null ? "it couldn't be read" : state.Store.Write( _exportFolder + "/" + path.Substring( path.LastIndexOf( '/' ) + 1 ) + ".json", file.Text );

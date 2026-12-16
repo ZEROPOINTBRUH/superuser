@@ -37,7 +37,8 @@ public static class SuperuserCommandCompleter
 		var after = text.Substring( end );
 		var kind = Kind( result, text, data );
 		var rest = after == "" ? " " : after;
-		for ( int i = 0; i < result.Suggestions.Count && i < SuperuserCompletion.MaximumSuggestions; i++ )
+		var limit = kind == "zone" ? SuperuserCompletion.MaximumZones : SuperuserCompletion.MaximumSuggestions;
+		for ( int i = 0; i < result.Suggestions.Count && i < limit; i++ )
 		{
 			var value = result.Suggestions[i];
 			if ( kind == "player" && AddPlayers( rows, value, before, rest, data ) ) continue;
@@ -83,6 +84,8 @@ public static class SuperuserCommandCompleter
 		if ( result.ArgumentIndex < 0 ) return "command";
 		var command = Command( line, data );
 		if ( command is null ) return "";
+		if ( command.Name == "propzone" && result.ArgumentIndex == 1 ) return "zone";
+		if ( command.Name == "help" && result.ArgumentIndex == 0 ) return "command";
 		if ( command.Name == SuperuserMenuCommand.Name && result.ArgumentIndex == 1 ) return "menukey";
 		if ( SuperuserLocale.IsEnabled() && command.Name == SuperuserLocalizationCommand.Name && result.ArgumentIndex == 0 ) return "language";
 		var arguments = command.Arguments;
@@ -100,6 +103,7 @@ public static class SuperuserCommandCompleter
 			var command = Named( data, value );
 			row.Sub = command is null ? "" : command.Description;
 		}
+		else if ( kind == "zone" ) row.Icon = "frame";
 		else if ( kind == "duration" ) row.Sub = Words( value );
 		else if ( kind == "menukey" ) row.Sub = SuperuserMenuCommand.KeyHint( value );
 		else if ( kind == "language" ) row.Sub = SuperuserLocalizationCommand.LanguageHint( value );

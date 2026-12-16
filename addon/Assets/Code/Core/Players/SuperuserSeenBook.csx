@@ -52,13 +52,21 @@ public sealed class SuperuserSeenBook
 	/// <summary>Drops IP addresses last seen more than <paramref name="retentionDays"/> days before <paramref name="now"/> across all seen players; returns how many went.</summary>
 	public int PruneAddresses( long now, int retentionDays )
 	{
+		return PruneTracked( now, retentionDays, null );
+	}
+
+	/// <summary>Also collects just the players whose saved addresses must be rewritten.</summary>
+	public int PruneTracked( long now, int retentionDays, HashSet<string> changed )
+	{
 		if ( retentionDays < 1 ) return 0;
 		var removed = 0;
 		var checkedCount = 0;
 		foreach ( var player in _players.Values )
 		{
 			if ( ++checkedCount > MaximumPlayers ) break;
-			removed += player.PruneAddresses( now, retentionDays );
+			var count = player.PruneAddresses( now, retentionDays );
+			if ( count > 0 && changed is not null ) changed.Add( player.SteamId );
+			removed += count;
 		}
 
 		if ( removed > 0 ) Version++;
@@ -68,9 +76,21 @@ public sealed class SuperuserSeenBook
 	public void Add( SuperuserSeenPlayer player )
 	{
 		if ( _players.ContainsKey( player.SteamId ) ) throw new Exception( $"{player.SteamId} is listed twice." );
-		if ( _players.Count >= MaximumPlayers ) _players.Remove( Oldest() );
+		Put( player );
+	}
+
+	/// <summary>Replaces an index entry with a loaded player, returning the ID displaced at capacity, if any.</summary>
+	public string Put( SuperuserSeenPlayer player )
+	{
+		string displaced = null;
+		if ( _players.Count >= MaximumPlayers && !_players.ContainsKey( player.SteamId ) )
+		{
+			displaced = Oldest();
+			_players.Remove( displaced );
+		}
 		_players[player.SteamId] = player;
 		Version++;
+		return displaced;
 	}
 
 	// The player seen longest ago who isn't playing now

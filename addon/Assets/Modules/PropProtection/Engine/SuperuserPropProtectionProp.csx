@@ -16,11 +16,15 @@ public sealed class SuperuserPropProtectionProp
 
 	public GameObject Root { get; private set; }
 	public Guid Id { get; private set; }
+	public int Slot { get; set; }
 	public float TrackedAt { get; private set; }
 
 	/// <summary>The owner's Steam ID; "" for something nobody owns (map props the host only follows for prop kills).</summary>
 	public string Owner { get; set; } = "";
 	public string OwnerName { get; set; } = "";
+
+	/// <summary>A paste may report several objects sharing this root. Count it once, never when the ownership scan rediscovers it.</summary>
+	public bool SpawnCounted { get; set; }
 
 	/// <summary>The prop's Prop component when it has one (only those have health to shield).</summary>
 	public Prop Body { get; set; }

@@ -21,6 +21,8 @@ public sealed class CAnticheatAnglesCheck : CAnticheatCheck
 
 	public override void OnTick( int budget )
 	{
+		var module = Runtime as CAnticheatModule;
+		if ( module is null || !module.AimReady ) return;
 		var scene = Game.ActiveScene;
 		if ( scene is null ) return;
 		var seen = 0;

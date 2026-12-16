@@ -56,6 +56,8 @@ public static class SuperuserGameplaySettings
 		DeclareDamage();
 		DeclareItems();
 		DeclareSpawning();
+		SuperuserGameplayLimits.Declare();
+		SuperuserGameplayWire.Declare();
 		DeclareProtection();
 		Superuser.Setting( GameSpeed, "number", "1", 0.1, 4, "", "World", Section, "Game speed",
 			"How fast time runs for everyone: 1 is normal, 0.5 half speed, 2 double.", false );
@@ -77,7 +79,7 @@ public static class SuperuserGameplaySettings
 		Superuser.SettingPreset( "build", AllowCarry, "true" );
 		foreach ( var key in new[] { SpawnProps, SpawnEntities, SpawnNpcs, SpawnVehicles, SpawnDupes, SpawnCloud } )
 		{
-			Superuser.SettingPreset( "standard", key, "true" );
+			Superuser.SettingPreset( "standard", key, key == SpawnCloud ? "false" : "true" );
 			Superuser.SettingPreset( "build", key, "true" );
 		}
 	}
@@ -123,7 +125,7 @@ public static class SuperuserGameplaySettings
 			"Weapons players can't hold: taken away, and refused on pickup, spawn and start.", false );
 		Superuser.Setting( ToolsAllowed, "list", "", 0, 0, "", "Tools", Section, "Only these tools",
 			"When set, players can only use these toolgun modes (remover, weld, balloon). Empty allows every tool.", true );
-		Superuser.Setting( ToolsDenied, "list", "", 0, 0, "", "Tools", Section, "Blocked tools", "Toolgun modes players can't use.", false );
+		Superuser.Setting( ToolsDenied, "list", "", 0, 0, "", "Tools", Section, "Blocked tools", "Toolgun modes this rank can't use, e.g. inflator, rope, button. Denies win over the allow list.", false );
 	}
 
 	static void DeclareSpawning()
@@ -134,7 +136,7 @@ public static class SuperuserGameplaySettings
 		Superuser.Setting( SpawnNpcs, "bool", "true", 0, 0, "", group, Section, "NPCs", "Players can spawn NPCs.", false );
 		Superuser.Setting( SpawnVehicles, "bool", "true", 0, 0, "", group, Section, "Vehicles", "Players can spawn vehicles.", false );
 		Superuser.Setting( SpawnDupes, "bool", "true", 0, 0, "", group, Section, "Dupes", "Players can paste saved contraptions. A dupe is also checked for the props, entities, NPCs and vehicles it holds.", true );
-		Superuser.Setting( SpawnCloud, "bool", "true", 0, 0, "", group, Section, "Workshop content", "Players can spawn things downloaded from the Workshop (cloud packages), and dupes that use Workshop models. A dupe from the Workshop that only uses the game's own models isn't covered.", true );
+		Superuser.Setting( SpawnCloud, "bool", "false", 0, 0, "", group, Section, "Workshop content", "Allow spawning cloud packages and dupes that reference them. Installed server addons and dupes using only local assets are separate.", false );
 	}
 
 	static void DeclareProtection()

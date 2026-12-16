@@ -33,6 +33,11 @@ public class SuperuserGameAdapter : Component
 	/// </summary>
 	public virtual string GameSettings() => "";
 
+	/// <summary>On the original dedicated host, after journal recovery and before modules start.</summary>
+	public virtual void RestoreGameSettings()
+	{
+	}
+
 	/// <summary>
 	/// On the host: changes one of the game's settings after Superuser checked the caller may (admin.settings.edit or
 	/// admin.settings.&lt;key&gt;), audited it and journaled the intent; <c>caller</c> is null for the server console.

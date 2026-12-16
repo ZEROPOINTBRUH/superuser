@@ -49,6 +49,21 @@ public static class SuperuserMenuSections
 		if ( root is not null ) root.Go( section, key );
 	}
 
+	/// <summary>Show a player's profile above the current section, with the same access as Players.</summary>
+	public static void PlayerWindow( Sandbox.UI.Panel panel, string steamId )
+	{
+		var root = Root( panel );
+		if ( root is null ) return;
+		foreach ( var slot in root.Slots )
+		{
+			if ( slot.Allowed && slot.Section is SuperuserPlayersSection players )
+			{
+				players.OpenWindow( panel, steamId );
+				return;
+			}
+		}
+	}
+
 	/// <summary>Puts a window a section opened of its own (a player's profile) on the menu, opening and closing with it (<see cref="SuperuserMenuRoot.Adopt"/>).</summary>
 	public static void Adopt( Sandbox.UI.Panel anyPanel, SuperuserWindow window )
 	{

@@ -64,6 +64,7 @@ public sealed class SuperuserPropProtectionState
 		Running = false;
 		_shielding = false;
 		_saving = false;
+		Props.FinishCleanup( true );
 		Props.ReleaseAll();
 	}
 
@@ -99,6 +100,7 @@ public sealed class SuperuserPropProtectionState
 			CleanDeparted();
 		}
 
+		Props.StepCleanup( this );
 		_rules.Sweep( this, net );
 	}
 
@@ -225,22 +227,20 @@ public sealed class SuperuserPropProtectionState
 	// Grace periods that ran out: the props go, or lose their owner (anyone may touch them), per the setting
 	void CleanDeparted()
 	{
-		foreach ( var id in Departures.TakeDue( Now(), Settings.CleanupSeconds ) )
+		if ( Props.Cleaning ) return;
+		if ( Settings.AfterLeave == SuperuserPropProtectionSettings.AfterLeaveUnlock )
 		{
-			var owned = Props.OwnedBy( id );
-			if ( owned.Count == 0 ) continue;
-			var name = owned[0].OwnerName;
-			var minutes = Settings.CleanupSeconds / 60;
-			if ( Settings.AfterLeave == SuperuserPropProtectionSettings.AfterLeaveUnlock )
+			foreach ( var id in Departures.TakeDue( Now(), Settings.CleanupSeconds ) )
 			{
 				var unlocked = Props.Disown( id );
-				Log.Info( $"Superuser: unlocked {unlocked} props of {name} ({id}), who left {minutes} min ago." );
-				continue;
+				if ( unlocked > 0 ) Log.Info( $"Superuser: unlocked {unlocked} props of {id}, who left {Settings.CleanupSeconds / 60} min ago." );
 			}
-
-			var removed = Props.Destroy( id );
-			Log.Info( $"Superuser: removed {removed} props of {name} ({id}), who left {minutes} min ago." );
+			return;
 		}
+
+		var owner = Departures.FirstDue( Now(), Settings.CleanupSeconds );
+		if ( owner is null ) return;
+		if ( Props.QueueCleanup( null, "departed", owner, $"player {owner} left" ) == 0 ) Departures.Returned( owner );
 	}
 
 	// ---- Damage shield
@@ -357,12 +357,14 @@ public sealed class SuperuserPropProtectionState
 		var paste = e.Spawner is DuplicatorSpawner;
 		var blocked = 0;
 		var refused = 0;
+		var accepted = 0;
 		var count = 0;
 		foreach ( var spawned in objects )
 		{
 			if ( ++count > MaximumSpawned ) break;
-			if ( !spawned.IsValid() ) continue;
+			if ( !spawned.IsValid() || spawned.IsDestroyed ) continue;
 			var root = spawned.Root;
+			if ( root.IsDestroyed ) continue;
 			if ( HasBlockedModel( root, models ) || SuperuserPropProtectionBlocklist.BlocksPrefab( entities, root.PrefabInstanceSource ) )
 			{
 				root.Destroy();
@@ -379,10 +381,16 @@ public sealed class SuperuserPropProtectionState
 				continue;
 			}
 
+			if ( !record.SpawnCounted )
+			{
+				record.SpawnCounted = true;
+				accepted++;
+			}
 			if ( Settings.GhostSpawns && InsidePlayer( root ) ) record.Ghost = true;
 			if ( record.Ghost ) SuperuserPropProtectionProps.SetPass( record, true );
 		}
 
+		if ( accepted > 0 ) Props.Activity.Spawned( Now(), player.SteamId.ToString(), accepted );
 		if ( blocked > 0 ) Notice( player, $"{blocked} blocked {(blocked == 1 ? "object was" : "objects were")} removed from what you spawned." );
 		if ( refused > 0 ) Superuser.Notify( player, $"{refused} {(refused == 1 ? "object was" : "objects were")} removed: prop protection is full. Remove some first." );
 	}

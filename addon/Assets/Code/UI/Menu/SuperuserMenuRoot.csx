@@ -642,6 +642,7 @@ public sealed class SuperuserMenuRoot : Sandbox.UI.Panel
 			SuperuserToasts.Show( this, result.Text != "" ? result.Text : SuperuserLocale.Text( "The server refused it." ), "error", "", null );
 			return;
 		}
+		if ( IsOpen && done == "" && SuperuserCommandBrowser.Show( this, Data, result ) is not null ) return;
 		var text = done != "" ? done : result.Text;
 		if ( text != "" ) SuperuserToasts.Show( this, text, "ok", "", null );
 	}

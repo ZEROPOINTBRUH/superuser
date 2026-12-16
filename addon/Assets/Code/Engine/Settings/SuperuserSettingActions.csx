@@ -179,7 +179,7 @@ public static class SuperuserSettingActions
 		return null;
 	}
 
-	// The game's own settings, through its adapter: no rank overrides, and the game keeps the value. A setting the
+	// The game's adapter handles persistence; there are no rank overrides. A setting the
 	// adapter lists without a value (it can't read it) is never refused as unchanged; its Undo goes back to the value the
 	// adapter last saw applied ("last"), or there is none.
 	static SuperuserCommandResult Game( SuperuserHostState state, SuperuserHost host, Connection caller, string actor, string key, string value, string rank )

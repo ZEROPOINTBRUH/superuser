@@ -20,7 +20,6 @@ public sealed class SuperuserCommandBarPanel : Sandbox.UI.Panel
 	int _catalogVersion = -1;
 	int _catalogLocale = -1;
 	int _localeVersion = -1;
-	string _lastAsked = "";
 	string _shownUsage = "-";
 	int _shownArgument = -2;
 	int _focusRetries;
@@ -112,8 +111,8 @@ public sealed class SuperuserCommandBarPanel : Sandbox.UI.Panel
 		_focusRetries = 6;
 		_stripSlash = start == "";
 		ShowHint( "", -1, "" );
-		// A started line names its usage at once; its completions come as the player types on
-		if ( _field.Text != "" ) Complete( _field.Text.TrimStart() );
+		// A prepared line offers its next argument immediately.
+		if ( _field.Text != "" ) _field.Lookup( _field.Text.TrimStart() );
 	}
 
 	public override void Tick()
@@ -153,8 +152,9 @@ public sealed class SuperuserCommandBarPanel : Sandbox.UI.Panel
 	// The field asks for its text (leading spaces gone, a trailing one kept: "kick " asks for the target)
 	void Ask( string typed )
 	{
-		_lastAsked = typed ?? "";
-		_field.Show( _lastAsked, Complete( _lastAsked ) );
+		var rows = Complete( typed );
+		if ( rows.Count == 0 && typed.Contains( " " ) ) _field.Close();
+		else _field.Show( typed, rows );
 	}
 
 	List<SuperuserSuggestion> Complete( string line )
@@ -172,7 +172,7 @@ public sealed class SuperuserCommandBarPanel : Sandbox.UI.Panel
 	{
 		_field.Text = row.Key ?? "";
 		_field.FocusField();
-		_field.Show( _lastAsked, Complete( _field.Text ) );
+		_field.Lookup( _field.Text );
 	}
 
 	void Enter( string text )

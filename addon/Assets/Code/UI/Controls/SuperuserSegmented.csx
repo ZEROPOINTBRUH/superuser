@@ -1,7 +1,7 @@
 /// <summary>
 /// A segmented control (or tabs, with the "tabs" class): a full-width row of equal cells in one filled well, for 2 to
-/// 5 options instead of a dropdown. Inactive cells are dimmer text; the active one is a lighter tone with full text at
-/// a heavier weight (selection by tone and weight, no lines). An optional icon per cell. Values are strings.
+/// 5 options instead of a dropdown. Selection changes the background and text colors without resizing the labels.
+/// An optional icon per cell. Values are strings.
 /// </summary>
 public sealed class SuperuserSegmented : Sandbox.UI.Panel
 {

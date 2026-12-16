@@ -10,6 +10,8 @@ public static class SuperuserGameplaySpawns
 	/// <summary>Why the player may not spawn this, or null when they may.</summary>
 	public static string Refusal( Connection player, ISpawner spawner )
 	{
+		if ( Superuser.SettingBoolFor( SuperuserGameplayLimits.BypassRules, player ) ) return null;
+		if ( spawner is BuilderSpawner && !Superuser.SettingBoolFor( SuperuserGameplayLimits.Build, player ) ) return "Building blocks are disabled for your rank.";
 		var kind = Kind( spawner );
 		if ( kind == "weapon" )
 		{
@@ -29,6 +31,7 @@ public static class SuperuserGameplaySpawns
 	public static string Kind( ISpawner spawner )
 	{
 		if ( spawner is DuplicatorSpawner ) return "dupe";
+		if ( spawner is BuilderSpawner ) return "prop";
 		var kind = PrefabKind( spawner.Prefab );
 		if ( kind is not null ) return kind;
 		return spawner is PropSpawner || spawner is MountSpawner ? "prop" : "entity";
@@ -62,7 +65,7 @@ public static class SuperuserGameplaySpawns
 	/// </summary>
 	public static string SpawnedRefusal( Connection player, List<GameObject> spawned )
 	{
-		if ( spawned is null ) return null;
+		if ( spawned is null || Superuser.SettingBoolFor( SuperuserGameplayLimits.BypassRules, player ) ) return null;
 		var props = Superuser.SettingBoolFor( SuperuserGameplaySettings.SpawnProps, player );
 		var entities = Superuser.SettingBoolFor( SuperuserGameplaySettings.SpawnEntities, player );
 		var npcs = Superuser.SettingBoolFor( SuperuserGameplaySettings.SpawnNpcs, player );

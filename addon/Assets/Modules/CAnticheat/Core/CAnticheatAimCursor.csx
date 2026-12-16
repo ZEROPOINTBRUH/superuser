@@ -15,9 +15,9 @@ public sealed class CAnticheatAimCursor
 	/// <summary>
 	/// The oldest fire not handed out yet that is at or before <paramref name="until"/> (its back index; the run goes
 	/// to <see cref="Newest"/>), or -1 when there is none. Marks the run as handed out. A player seen for the first time
-	/// starts from now: their older fires are skipped.
+	/// starts from now. Fires through <paramref name="skipThrough"/> are discarded, not deferred until recovery.
 	/// </summary>
-	public int Ready( CAnticheatHistory history, string id, double until )
+	public int Ready( CAnticheatHistory history, string id, double skipThrough, double until )
 	{
 		Newest = -1;
 		if ( history is null || id is null ) return -1;
@@ -30,7 +30,8 @@ public sealed class CAnticheatAimCursor
 
 		if ( history.Fires == 0 ) return -1;
 
-		var done = _done[id];
+		var done = Math.Max( _done[id], skipThrough );
+		if ( until <= done ) return -1;
 		var newest = 0;
 		while ( newest < history.Fires && history.FireTime( newest ) > until ) newest++;
 		if ( newest >= history.Fires || history.FireTime( newest ) <= done ) return -1;

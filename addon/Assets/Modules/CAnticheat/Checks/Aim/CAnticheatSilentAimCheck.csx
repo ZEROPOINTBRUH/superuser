@@ -43,8 +43,7 @@ public sealed class CAnticheatSilentAimCheck : CAnticheatCheck
 	public override void OnTick( int budget )
 	{
 		var now = RealTime.Now;
-		_sight.Refresh( Game.ActiveScene, now );
-		_sight.Round( Connection.All.Count, budget );
+		if ( !_sight.Round( this, now, budget ) ) return;
 		var index = 0;
 		foreach ( var player in Connection.All )
 			if ( _sight.Picks( index++ ) ) Look( player, now );
@@ -56,7 +55,7 @@ public sealed class CAnticheatSilentAimCheck : CAnticheatCheck
 		if ( !Watching( player ) ) return;
 		var history = History( player ) as CAnticheatHistory;
 		var id = player.SteamId.ToString();
-		var oldest = _cursor.Ready( history, id, now - CAnticheatAimSight.Lag - After - 0.05 );
+		var oldest = _cursor.Ready( history, id, _sight.SkipThrough, now - CAnticheatAimSight.Lag - After - 0.05 );
 		if ( oldest < 0 || _sight.Seated( _sight.Controller( player ) ) ) return;
 		for ( int back = oldest; back >= _cursor.Newest && oldest - back < MostFiresATick; back-- )
 			if ( history.FireHit( back ) ) Judge( player, id, history, back, now );

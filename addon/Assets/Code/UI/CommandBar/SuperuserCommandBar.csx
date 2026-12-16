@@ -20,6 +20,7 @@ public sealed class SuperuserCommandBar : PanelComponent
 	const string ReduceMotionKey = "menu/reduce-motion";
 
 	SuperuserCommandBarPanel _bar;
+	SuperuserModal _directory;
 	SuperuserTooltip _tooltip;
 	SuperuserMenu _menu;
 	List<int> _pending = new List<int>();
@@ -69,10 +70,11 @@ public sealed class SuperuserCommandBar : PanelComponent
 	{
 		if ( _tooltip is not null ) _tooltip.Clear();
 		if ( _open && _bar is not null ) _bar.Close();
+		if ( _directory is not null && _directory.IsValid() ) _directory.Close();
 	}
 
 	/// <summary>Whether the bar is open.</summary>
-	public bool IsOpen => _open;
+	public bool IsOpen => _open || (_directory is not null && _directory.IsValid() && !_directory.Layer.IsClosing);
 
 	// Its stylesheet is SuperuserCommandBar.csx.scss beside it, which the engine loads for the component's panel
 	protected override void OnTreeFirstBuilt()
@@ -90,6 +92,22 @@ public sealed class SuperuserCommandBar : PanelComponent
 		{
 			_readAt = RealTime.Now;
 			_key = SuperuserCommandBarKey.Key();
+		}
+		if ( _directory is not null )
+		{
+			if ( !_directory.IsValid() || _directory.Layer.IsClosing ) _directory = null;
+			else
+			{
+				Input.AnalogLook = Angles.Zero;
+				if ( Input.EscapePressed || Input.Keyboard.Pressed( "escape" ) )
+				{
+					SuperuserEscape.Take();
+					_directory.Close();
+				}
+				Input.EscapePressed = false;
+				_tooltip.Follow();
+				return;
+			}
 		}
 		if ( !_open ) CheckReload();
 		if ( !_open && Input.Keyboard.Pressed( _key ) ) OpenBar( "" );
@@ -118,6 +136,8 @@ public sealed class SuperuserCommandBar : PanelComponent
 	{
 		var data = Data();
 		if ( data is null || _bar is null ) return false;
+		if ( _directory is not null && _directory.IsValid() ) _directory.Close();
+		_directory = null;
 		_bar.Data = data;
 		if ( !_open )
 		{
@@ -186,6 +206,11 @@ public sealed class SuperuserCommandBar : PanelComponent
 	void Answered( SuperuserMenuResult result )
 	{
 		var ok = result.State == "ok";
+		if ( ok && !_open && _directory is null )
+		{
+			_directory = SuperuserCommandBrowser.Show( Panel, Data(), result );
+			if ( _directory is not null ) return;
+		}
 		var text = result.Text != "" ? result.Text : ok ? SuperuserLocale.Text( "Done." ) : SuperuserLocale.Text( "Command failed." );
 		SuperuserToasts.Show( Panel, text, ok ? "ok" : "error", "", null );
 	}
