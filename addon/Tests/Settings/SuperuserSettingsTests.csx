@@ -23,6 +23,8 @@ public static class SuperuserSettingsTests
 		Check( failures, "a declaration that doesn't fit throws", Throws( () => new SuperuserSettingDefinition( "example", "other.key", "bool", "true", 0, 0, "", "", "", "T", "", false ) )
 			&& Throws( () => new SuperuserSettingDefinition( "example", "example.x", "integer", "500", 0, 100, "", "", "", "T", "", false ) ) );
 
+		ListEdits( failures, exempt, mode );
+
 		var files = new SuperuserSettingsFiles();
 		var saved = files.Module( "example" );
 		saved.Set( "example.maxprops", "", "20" );
@@ -85,6 +87,50 @@ public static class SuperuserSettingsTests
 		Check( failures, "presets of owners-only settings are for owners only", core.PresetRefusal( "audit", false ) is not null
 			&& core.PresetRefusal( "audit", true ) is null && core.PresetRefusal( "example", false ) is null );
 		return failures;
+	}
+
+	static void ListEdits( List<string> failures, SuperuserSettingDefinition exempt, SuperuserSettingDefinition mode )
+	{
+		var files = new SuperuserSettingsFiles();
+		var registry = new SuperuserSettingRegistry();
+		var models = new SuperuserSettingDefinition( "propprotection", "propprotection.blocked_models", "list", "", 0, 0, "", "", "", "Models", "", false );
+		var key = models.Key;
+		var saved = files.Module( models.Module );
+		var folder = "models/" + new string( 'a', 180 ) + "/";
+		var original = folder + "one.vmdl," + folder + "two.vmdl," + folder + "three.vmdl";
+		saved.Set( key, "", original );
+		saved.Set( key, "moderator", "own.vmdl" );
+		registry.Declare( models, files );
+		var first = new SuperuserSettingListEdit( registry, models, "Blue Chair.vmdl", true );
+		if ( first.Problem is null ) saved.Set( key, "", first.Value );
+		registry.Refresh( files, key );
+		var second = new SuperuserSettingListEdit( registry, models, "desk.vmdl", true );
+		if ( second.Problem is null ) saved.Set( key, "", second.Value );
+		registry.Refresh( files, key );
+		var undo = new SuperuserSettingListEdit( registry, models, "blue chair.vmdl", false );
+		Check( failures, "one admin's undo keeps another's add on a list longer than a command token",
+			first.Value == original + ",Blue Chair.vmdl" && undo.Item == "Blue Chair.vmdl" && undo.Value == original + ",desk.vmdl"
+			&& registry.ValueFor( key, new List<string> { "moderator" } ) == "own.vmdl" );
+		Check( failures, "repeated adds and stale removals don't replace a list",
+			new SuperuserSettingListEdit( registry, models, "DESK.vmdl", true ).NoChange
+			&& new SuperuserSettingListEdit( registry, models, "gone.vmdl", false ).NoChange );
+		saved.Set( key, "", "a.vmdl; b.vmdl" );
+		registry.Refresh( files, key );
+		var legacy = new SuperuserSettingListEdit( registry, models, "b.vmdl", false );
+		if ( legacy.Problem is null ) saved.Set( key, "", legacy.Value );
+		registry.Refresh( files, key );
+		Check( failures, "legacy entries can be removed individually, down to an empty list",
+			legacy.Value == "a.vmdl" && new SuperuserSettingListEdit( registry, models, "a.vmdl", false ).Value == "" );
+		Check( failures, "list edits take one valid entry only", new SuperuserSettingListEdit( registry, mode, "Strict", true ).Problem is not null
+			&& new SuperuserSettingListEdit( registry, models, " ", true ).Problem is not null
+			&& new SuperuserSettingListEdit( registry, models, "a,b", false ).Problem is not null
+			&& new SuperuserSettingListEdit( registry, models, "a;b", true ).Problem is not null
+			&& new SuperuserSettingListEdit( registry, models, "a\nb", true ).Problem is not null );
+		var full = new List<string>();
+		for ( int i = 0; i < 17; i++ ) full.Add( new string( 'x', 250 ) + i );
+		Check( failures, "asset paths have room without relaxing unrelated or total storage limits",
+			exempt.Refusal( folder ) is not null && models.Refusal( new string( 'x', 256 ) ) is null
+			&& models.Refusal( new string( 'x', 257 ) ) is not null && models.Refusal( string.Join( ",", full ) ) is not null );
 	}
 
 	static bool RoundTrips( SuperuserSettingDefinition definition, string value )

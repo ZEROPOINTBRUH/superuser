@@ -1,0 +1,72 @@
+@import "/Code/UI/Controls/SuperuserPalette.scss";
+
+.prop-browser
+{
+	flex-direction: column;
+	flex-grow: 1;
+	min-height: 0;
+	gap: $s-3;
+
+	.hidden { display: none; }
+	.prop-toolbar, .prop-status
+	{
+		flex-shrink: 0;
+		align-items: center;
+		gap: $s-2;
+		.superuser-search-field { flex-grow: 1; min-width: 0; flex-basis: 0; }
+		.superuser-search { min-width: 0; flex-basis: 0; }
+		.superuser-segmented { width: auto; .cell { flex-grow: 0; flex-basis: auto; padding: 0 $s-3; } }
+	}
+
+	.prop-split, .prop-results, .prop-list, .prop-overview
+	{
+		flex-grow: 1;
+		flex-basis: 0;
+		min-width: 0;
+		min-height: 0;
+	}
+	.prop-split { gap: $s-3; }
+	.prop-results, .prop-list, .prop-overview, .prop-words, .prop-details { flex-direction: column; }
+	.prop-status { color: $text-2; font-size: $fs-label; min-height: $row; }
+	.prop-list { padding-right: $s-1; gap: 2px; }
+	.prop-title { font-size: $fs-body; font-weight: 600; color: $text; }
+	.prop-id { font-family: $font-ui; font-size: $fs-label; color: $text-2; }
+	.prop-thumb, .prop-picture
+	{
+		flex-shrink: 0;
+		align-items: center;
+		justify-content: center;
+		background-color: $bg-well;
+		background-size: contain;
+		background-position: center;
+		background-repeat: no-repeat;
+		IconPanel { font-family: "Material Symbols Outlined"; color: $text-2; font-size: 22px; }
+	}
+	.prop-result
+	{
+		align-items: center;
+		flex-shrink: 0;
+		height: 48px;
+		gap: $s-3;
+		padding: $s-1 $s-2;
+		cursor: pointer;
+		&:hover { background-color: $tone-hover; }
+		&.selected { background-color: $tone-active; .prop-id { color: $text; } }
+		&.blocked .superuser-icon-button .superuser-icon { color: $green; opacity: 1; }
+		.prop-thumb { height: 38px; width: 38px; }
+		.prop-words { flex-grow: 1; flex-basis: 0; min-width: 0; gap: 2px; }
+	}
+	.prop-details
+	{
+		width: 40%;
+		max-width: 380px;
+		flex-shrink: 0;
+		padding: $s-3;
+		gap: $s-2;
+		background-color: $bg-raised;
+		.prop-overview { gap: $s-2; color: $text-2; padding-right: $s-1; }
+		.prop-overview > * { flex-shrink: 0; }
+		.prop-picture { height: 150px; background-color: $tone-active; IconPanel { font-size: 52px; } }
+		.prop-title { font-size: 16px; }
+	}
+}

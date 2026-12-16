@@ -106,6 +106,18 @@ public sealed class SuperuserMenuSettingRow : Sandbox.UI.Panel
 	void MakeList()
 	{
 		AddClass( "with-list" );
+		var picker = SuperuserListPicker.Find( _setting.Key );
+		if ( picker is not null )
+		{
+			System.Action open = () => { picker.Open( this, _setting.Key ); };
+			var button = AddChild( new SuperuserButton( SuperuserLocale.Text( "Open" ), "secondary", open ) );
+			button.Tooltip = SuperuserLocale.Text( _setting.Title );
+			SuperuserIcons.Add( button, "pop-out" ).Style.MarginLeft = 6;
+			System.Func<bool> changedFromDefault = () => _waiting != _setting.Default;
+			_row.ChangedWhen = changedFromDefault;
+			return;
+		}
+
 		_list = AddChild( new SuperuserListEditor( SuperuserLocale.Text( "Add an item, then Enter" ) ) );
 		_list.Default = _setting.Default ?? "";
 		_list.Set( _setting.Value ?? "", false );

@@ -199,16 +199,14 @@ public static class SuperuserCommands
 			new SuperuserCommandDescriptor( "set", SuperuserPermissions.SettingsEdit, "Change a setting, or one rank's own value of it.", SuperuserExecutionPolicy.ChangesState )
 				.Argument( SuperuserArgumentDescriptor.Text( "key", "The setting's key." ) )
 				.Argument( SuperuserArgumentDescriptor.Text( "value", "The new value (quote text with spaces)." ) )
-				.Argument( RankFlag() ).Argument( Rank() ),
+				.Argument( SuperuserArgumentDescriptor.Choice( "for", "--rank for one rank, or --add or --remove for one item in a server list.",
+					new List<string> { SuperuserSettingActions.RankFlag, SuperuserSettingActions.AddFlag, SuperuserSettingActions.RemoveFlag } ).Optional() ).Argument( Rank() ),
 			new SuperuserCommandDescriptor( "reset", SuperuserPermissions.SettingsEdit, "Restore a setting, its category, or one rank's override.", SuperuserExecutionPolicy.ChangesState )
 				.Argument( SuperuserArgumentDescriptor.Text( "key", "The setting's key." ) )
 				.Argument( SuperuserArgumentDescriptor.Choice( "for", "--rank for one rank, or --category for this setting's category.",
 					new List<string> { SuperuserSettingActions.RankFlag, SuperuserSettingActions.CategoryFlag } ).Optional() ).Argument( Rank() ),
 		};
 	}
-
-	static SuperuserArgumentDescriptor RankFlag()
-		=> SuperuserArgumentDescriptor.Choice( "for", "--rank, to change one rank's own value.", new List<string> { SuperuserSettingActions.RankFlag } ).Optional();
 
 	static SuperuserArgumentDescriptor Rank() => SuperuserArgumentDescriptor.Text( "rank", "The rank (after --rank)." ).Optional();
 
